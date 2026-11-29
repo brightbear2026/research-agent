@@ -49,6 +49,8 @@ Run `tools/aggregate_meta.py --dry-run` before `--force`. The force operation ba
 
 ## Assemble and edit
 
+Before synthesis, run a targeted gap pass: only chase gaps that could change a chapter conclusion or the central thesis, write results back to drafts and metadata, and put the rest into the chapter's evidence boundary. Before editing, review every key figure or comparison table with three questions: are the columns comparable, is each relation sourced, and what judgment can a reader draw.
+
 Run `tools/merge.py <project> --require-meta`. This creates the assembled report, citations, merged metadata, and `data/claim_ledger.json`.
 
 Edit only for structure, compression, clarity, and deduplication. Preserve factual meaning, uncertainty, opposing evidence, limitations, and citation identity. Do not introduce facts or sources.

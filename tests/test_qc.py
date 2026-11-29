@@ -21,6 +21,7 @@ from tools.qc import (
     check_paper_verification,
     check_prohibited_content,
     check_readability,
+    check_chapter_structure,
     check_research_completeness,
     check_source_freshness,
     run,
@@ -29,6 +30,30 @@ from tools.qc import (
 
 
 class QCTests(unittest.TestCase):
+    def test_chapter_structure_requires_table_and_boundary(self) -> None:
+        chapters = [
+            {"chapter_id": "ch01", "sources": [{"organization": o} for o in ("甲", "乙", "丙")]},
+            {"chapter_id": "ch02", "sources": [{"organization": o} for o in ("甲", "乙")]},
+        ]
+        good = (
+            "# 第 1 章 有表有边界\n\n| 维度 | 甲 | 乙 |\n|---|---|---|\n| 价格 | 1 | 2 |\n\n"
+            "**证据边界：** 缺客户数据；出现采购公告会改变判断。\n\n## 对决策的含义\n\n- 一条。\n\n"
+            "# 第 2 章 无表但有边界\n\n**证据边界：** 改变判断的信号是新规范发布。\n\n"
+        )
+        rep = Report()
+        check_chapter_structure(rep, good, chapters, "深度", True)
+        self.assertFalse(rep.errors, rep.errors)
+
+        bad = (
+            "# 第 1 章 多来源无表\n\n正文提到甲、乙、丙。\n\n"
+            "# 第 2 章 无边界\n\n正文。\n\n"
+        )
+        rep = Report()
+        check_chapter_structure(rep, bad, chapters, "深度", True)
+        joined = " ".join(rep.errors)
+        self.assertIn("ch01: 引用了 3 个机构的来源但没有同口径比较表", joined)
+        self.assertIn("ch02: 深度档章节缺少「证据边界」段", joined)
+
     def test_research_completeness_gate_by_depth(self) -> None:
         def chapter(ev: int, refute: int, pin: int, with_tasks: bool = True) -> dict:
             tasks = [{"task_id": f"ch01-R{i}", "type": "refute", "status": "done"} for i in range(refute)]

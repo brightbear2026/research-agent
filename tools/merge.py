@@ -169,6 +169,39 @@ def build_refs_md(num_to_row: dict[int, dict]) -> str:
     return "## 参考文献\n\n<ol>\n" + "\n".join(items) + "\n</ol>\n"
 
 
+def check_synthesis_structure(synthesis: str, questions: list[str]) -> list[str]:
+    """摘要必须按必答问题逐题作答：判断、为什么、证据边界（含改变判断的信号）。
+
+    只在交付约定里登记了必答问题时启用；返回问题描述列表，空列表表示通过。
+    """
+    problems: list[str] = []
+    blocks = re.split(r"^###\s+", synthesis, flags=re.MULTILINE)
+    titled = [b for b in blocks[1:] if b.strip()]
+    if not titled:
+        return ["摘要没有按问题分节（缺少 ### 小标题）"]
+
+    def norm(text: str) -> str:
+        return re.sub(r"[\s，。？?！!、：:“”\"'（）()《》\-—·]", "", text)
+
+    for question in questions:
+        key = norm(question)[:10]
+        if key and not any(key in norm(b.splitlines()[0]) for b in titled):
+            problems.append(f"摘要缺少必答问题：{question}")
+
+    for block in titled:
+        title = block.splitlines()[0].strip()[:30]
+        for marker in ("**判断", "**为什么", "**证据边界"):
+            if marker not in block:
+                problems.append(f"「{title}」缺少 {marker.strip('*')} 段")
+        boundary = ""
+        m = re.search(r"\*\*证据边界[：:]\*\*(.*?)(?:\n\n|\Z)", block, flags=re.DOTALL)
+        if m:
+            boundary = m.group(1)
+        if boundary and "改变判断" not in boundary and "信号" not in boundary:
+            problems.append(f"「{title}」证据边界没有写什么信号会改变判断")
+    return problems
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="组装章节草稿 → _assembled_report.md + citations.csv")
     ap.add_argument("root", help="项目根目录")
@@ -263,6 +296,18 @@ def main() -> int:
         synthesis = synthesis_file.read_text(encoding="utf-8").strip()
         if not synthesis or not TAG_RE.search(synthesis) or re.search(r"\[\d{1,4}\]", synthesis):
             sys.exit("✗ 综合摘要需要复用章节源标签，不能写空稿或手填引用编号")
+        brief_questions: list[str] = []
+        brief_path = root / "sources" / "delivery_brief.json"
+        if brief_path.is_file():
+            try:
+                brief = json.loads(brief_path.read_text(encoding="utf-8")) or {}
+                brief_questions = [str(q) for q in (brief.get("questions") or [])]
+            except ValueError:
+                brief_questions = []
+        if brief_questions:
+            problems = check_synthesis_structure(synthesis, brief_questions)
+            if problems:
+                sys.exit("✗ 综合摘要结构不完整：\n  - " + "\n  - ".join(problems))
         for match in TAG_RE.finditer(synthesis):
             inner = normalize_tag_inner(match.group(1).strip())
             if (norm_key(extract_url(inner)) or inner) not in key_to_num:

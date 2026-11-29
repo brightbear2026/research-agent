@@ -61,13 +61,15 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 → 完成后调用状态机 `advance`。
 
 ## 阶段五 · 确定性组装 + 总编辑
-先按 `references/report_delivery.md` 完成并核证 `report/_synthesis.md`。
+0. **综合前补研轮**：读 `evidence/research_gaps.md`、各章 `gaps` 与 `data/quality_scorecard.json`（若已有），只挑可能改变章节结论或总论点的缺口补研；补到的证据回写章节草稿与 `.meta.json`，补不到的写进该章"证据边界"。不做与结论无关的扩展检索。
+先按 `references/report_delivery.md` 完成并核证 `report/_synthesis.md`：按必答问题逐题写判断、为什么、证据边界（含改变判断的信号），`merge.py` 会校验结构。
 
 1. 运行 `uv run python tools/merge.py <项目名> --require-meta --require-synthesis ...`，把所有草稿中的源标签按 URL 去重并分配全局 `[n]`，生成 `data/citations.csv`、`data/chapter_meta.json`、`data/claim_ledger.json` 与 `report/_assembled_report.md`。声明账本冻结编辑前的声明—证据关系以及数字、日期、实体、确定性和限制条件锚点。
 2. 运行 `uv run python tools/aggregate_meta.py --root <项目名> --dry-run` 校验 schema v2、ID 引用和数值限定字段；通过后再用 `--force` 聚合 `source_data.csv`、`broker_report_list.csv`、`diagram_manifest.csv` 与 evidence 矩阵。随后运行 `uv run python tools/diagram_assets.py <项目名>/data/diagram_manifest.csv --root <项目名> --validate-only`。券商研报来源在 meta 中使用 `source_type=broker_report`，并按券商研究所设置 `independence_group`；聚合器会先备份旧 CSV，再原子替换。不要从读者正文反向解析内部数据，也不得用结论文本充当支撑证据。
-3. 派发 `report-editor` 总编辑代理。它读取组装稿、argument map、大纲和术语表，只做重组、压缩、去重和语言编辑，**不得搜索或新增事实、数字、来源、案例与引用编号**，输出 `report/research_report.md`。
-4. 总编辑必须保留各章草稿里已内联的图片在其支撑论断附近，不得把图片集中移到附录或报告末尾。
-5. 运行：
+3. **图表审阅**：对每张关键分析图或比较表逐张回答三个问题：各列是否同口径可比；图中的关系有没有来源依据；读者看完能得出什么判断。答不出的图退回重做或改成表格，不得保留"看起来专业"的图。
+4. 派发 `report-editor` 总编辑代理。它读取组装稿、argument map、大纲和术语表，只做重组、压缩、去重和语言编辑，**不得搜索或新增事实、数字、来源、案例与引用编号**，输出 `report/research_report.md`。
+5. 总编辑必须保留各章草稿里已内联的图片在其支撑论断附近，不得把图片集中移到附录或报告末尾。
+6. 运行：
    `uv run python tools/qc.py --root <项目名> --report <项目名>/report/research_report.md --citation-baseline <项目名>/report/_assembled_report.md --claim-ledger <项目名>/data/claim_ledger.json --skip-links --depth <档位>`
    修复残留源标签、生产过程文字、超长句段、重复结构和引用问题。
 → 完成后调用状态机 `advance`。

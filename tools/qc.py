@@ -352,6 +352,33 @@ def check_research_completeness(report: Report, root: Path, depth: str, strict: 
         report.ok.append(f"研究完整度：{depth} 档门槛通过（证据 ≥{min_ev}/章，反方 ≥{min_refute}，原文锁定 ≥{min_pin}）")
 
 
+CHAPTER_HEADING_RE = re.compile(r"^#\s*第\s*\d+\s*章.*$", re.MULTILINE)
+TABLE_DIVIDER_RE = re.compile(r"^\|[\s:|\-]+\|\s*$", re.MULTILINE)
+
+
+def check_chapter_structure(report: Report, md_text: str, chapters: list[dict], depth: str, strict: bool) -> None:
+    """章节结构：多来源章节必须给同口径表；深度档每章必须写证据边界与改变判断的信号。"""
+    sections = CHAPTER_HEADING_RE.split(md_text)
+    if len(sections) - 1 != len(chapters) or not chapters:
+        report.warnings.append(f"章节结构：正文章节数 {len(sections) - 1} 与元数据 {len(chapters)} 不一致，跳过检查")
+        return
+    failures: list[str] = []
+    for ch, sec in zip(chapters, sections[1:]):
+        cid = ch.get("chapter_id", "?")
+        orgs = {s.get("organization") for s in (ch.get("sources") or []) if s.get("organization")}
+        if len(orgs) >= 3 and not TABLE_DIVIDER_RE.search(sec):
+            failures.append(f"{cid}: 引用了 {len(orgs)} 个机构的来源但没有同口径比较表")
+        if depth == "深度":
+            if "证据边界" not in sec:
+                failures.append(f"{cid}: 深度档章节缺少「证据边界」段")
+            elif not re.search(r"改变判断|改变.*信号|信号", sec):
+                failures.append(f"{cid}: 证据边界没有写什么信号会改变判断")
+    if failures:
+        add_issue(report, f"章节结构不达标（{depth}）：{failures}", strict)
+    else:
+        report.ok.append(f"章节结构：{depth} 档通过（多来源章节有表，证据边界与改变信号齐全）")
+
+
 def check_evidence_independence(report: Report, root: Path, depth: str, strict: bool) -> None:
     """从 chapter_meta 追踪结论到证据与来源，防止“有 ID 但无交叉验证”。"""
     path = root / "data" / "chapter_meta.json"
@@ -1215,6 +1242,15 @@ def run(
     if check_research_quality(rep, root, strict):
         check_evidence_independence(rep, root, depth, strict)
     check_research_completeness(rep, root, depth, strict)
+    meta_path = root / "data" / "chapter_meta.json"
+    chapters: list[dict] = []
+    if meta_path.is_file():
+        try:
+            loaded = json.loads(meta_path.read_text(encoding="utf-8"))
+            chapters = loaded if isinstance(loaded, list) else []
+        except (OSError, ValueError):
+            chapters = []
+    check_chapter_structure(rep, md_text, chapters, depth, strict)
     check_figures(rep, md_text, figures, root, strict)
     check_diagrams(rep, md_text, diagrams, figures, root, strict)
     check_delivery_length(rep, delivery_body(md_text), root / "sources" / "delivery_brief.json", strict)
