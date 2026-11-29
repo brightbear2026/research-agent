@@ -58,9 +58,10 @@ def print_pdf(html_path: Path, pdf_path: Path) -> None:
 
 def load_questions(path: Path) -> list[str]:
     data = json.loads(path.read_text(encoding="utf-8"))
-    questions = data.get("questions") if isinstance(data, dict) else data
+    # questions_reader 是给读者看的白话版；questions 是登记的原始题，供计分对照。
+    questions = (data.get("questions_reader") or data.get("questions")) if isinstance(data, dict) else data
     if not questions:
-        sys.exit("✗ 题目文件里没有 questions")
+        sys.exit("✗ 题目文件里没有 questions_reader 或 questions")
     return [str(q) for q in questions]
 
 
