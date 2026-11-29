@@ -48,6 +48,8 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 → 完成后调用状态机 `advance`；仅当返回 `needs_confirmation` 时确认。若返回 `stop`（计划模式），在此停止，不得进入阶段四。
 
 ## 阶段四 · 分章深研（派 researcher 子代理）
+
+**宿主没有子代理时（单执行者模式，见 `.codex/skills/deep-research-work/SKILL.md`）**：调度方自己按研究卡逐章执行 researcher 契约，重课题一章一个会话，用 `next-chapter` 恢复；不得因上下文压力把章节写成摘要，宁停不压缩。研究标准与完整度门槛不变。
 进入本阶段时，先从正式大纲提取全部 `chNN`，运行：
 `uv run python tools/workflow_policy.py register-chapters --root <项目名> --chapter ch01 --chapter ch02 ...`。
 若任务中断，先运行 `next-chapter`；`chapter_progress` 中已为 `completed` 且配对 `.md`/`.meta.json` 仍存在的章节必须跳过，不得重复调研。

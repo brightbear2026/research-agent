@@ -118,6 +118,18 @@ uv run python tools/check_env.py      # 自动读取所需 Chromium build，并�
 
 ```
 
+### 宿主适配矩阵
+
+同一套流程在不同宿主上的执行方式不同，差别在"能不能派子代理"，不在研究标准。深度报告的章节研究必须按研究卡做到完整度门槛，这一点任何宿主都不能打折。
+
+| 宿主 | 委派子代理 | 执行模式 | 注意 |
+|---|---|---|---|
+| Claude Code | 有（Agent 工具） | 完整路径：每章派 `researcher`，总编辑独立派发 | 设计路径；章与章上下文隔离 |
+| Codex CLI / Codex 应用 | 当前实测没有子代理工具 | 单执行者模式：调度方自己按研究卡逐章执行，重课题建议一章一个会话，用 `next-chapter` 恢复；总编辑由同一执行者按 `report-editor.md` 做，受声明账本审计 | 不得用写摘要替代研究；上下文不够时停下恢复，不压缩章节 |
+| Hermes | 有（`delegate_task`） | 完整路径 | 已有适配，见根目录 `SKILL.md` |
+| WorkBuddy / DSH | 待核实 | 先按单执行者模式验证 | 候选入口，见 `docs/multi-host-plan.md` |
+| 其他兼容 Agent Skills 的 harness | 看是否提供委派 | 有委派走完整路径，没有走单执行者 | 以同题验收为准 |
+
 ### Claude Code 使用方法
 
 在 Claude Code 中打开仓库目录，使用 `/deep-research`：
@@ -147,7 +159,7 @@ Claude Code 的完整调度规则位于 `.claude/commands/deep-research.md`；�
 使用 $deep-research-work，完整研究“推理算力基础设施”，depth=深度，mode=execution。
 ```
 
-Codex/ChatGPT Work 会读取同一份 `CLAUDE.md`、`config/workflow_modes.yaml` 和确定性工具。技能入口不会复制或维护另一套研究规则。
+Codex/ChatGPT Work 会读取同一份 `CLAUDE.md`、`config/workflow_modes.yaml` 和确定性工具。技能入口不会复制或维护另一套研究规则。当前 Codex CLI 没有子代理工具，分章研究和总编辑由同一个执行者顺序完成，见技能内的"单执行者模式"。
 
 ### Hermes / Agent-Skills harness 使用方法
 
@@ -391,6 +403,7 @@ The default rubric is designed for technology and industry research. Medical dia
 - **[Claude Code](https://docs.claude.com/en/docs/claude-code/overview)** (CLI with WebSearch / WebFetch and other Web tools mounted)
 - **Codex/ChatGPT Work** (optional, via `.codex/skills/deep-research-work`)
 - **Hermes or a compatible Agent-Skills harness** (optional, via root `SKILL.md`)
+- **Host capability**: Claude Code and Hermes dispatch subagents and run the full path (one `researcher` per chapter, a separate editor). Codex CLI currently exposes no subagent dispatch, so the same workflow runs in single-executor mode: the host researches and edits each chapter itself under the same contracts, preferably one chapter per session. The completeness gate applies in both modes.
 - **Playwright Chromium** (for screenshots; installed on first run)
 - **Diagram Design** (optional, installed separately in each host; Mermaid fallback is automatic)
 

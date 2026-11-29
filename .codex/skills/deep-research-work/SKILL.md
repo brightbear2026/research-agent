@@ -17,6 +17,15 @@ Use the repository's deterministic workflow. Do not reproduce the workflow from 
 4. Initialize `tools/workflow_policy.py init --root <project> --mode <mode>`.
 5. Check whether the current host exposes the `diagram-design` skill. If available, write the selected/saved profile to `<project>/.diagram-design` (otherwise `profile: default`). If unavailable, use Mermaid as a non-blocking fallback. Do not add a workflow checkpoint for this choice.
 
+## Single-executor mode (no subagent tool)
+
+Codex CLI currently exposes no subagent dispatch, so you execute both roles yourself, sequentially, under the same contracts. This changes parallelism, not the quality bar.
+
+- Phase four: for each chapter, read its research card and `references/research_quality.md`, run the typed search tasks, register evidence and sources in `.meta.json` until the chapter meets the completeness gate (deep tier: 6 evidence, 2 refute and 2 pin tasks done), write the draft, then mark it completed through `workflow_policy.py`. Prefer one chapter per session for heavy topics and resume with `next-chapter`.
+- Never compress a chapter into a summary to fit the context. Stop, save state, and resume instead; a summary chapter fails strict QC by design.
+- Phase five: apply `.claude/agents/report-editor.md` yourself. The claim ledger audit still runs, so structural editing is allowed and new facts are not.
+- Tell the user which mode you are running in the kickoff record (`execution_mode: single-executor`).
+
 ## Follow the state machine
 
 Run the six phases defined in `config/workflow_modes.yaml`: kickoff, survey, outline, research, assemble, deliver.
