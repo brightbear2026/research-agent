@@ -38,7 +38,7 @@
 
 ### v2.3.0-beta.1 本地测试版
 
-测试包解压后进入 research-agent 目录，运行 `uv sync --locked`、`uv run playwright install chromium` 和 `uv run python tools/check_env.py`。
+测试包解压后进入 research-agent 目录，运行 `uv sync --locked`、`uv run playwright install chromium` 和 `uv run python tools/check_env.py`。检查会实际建一个最小课题、渲染 HTML、用 Chromium 导出一张 PNG 并出一张图表，任何一步失败都会报出来；只查版本不实跑时加 `--skip-smoke`。
 
 研究深度、交付篇幅分别约定。需要跨章归纳的报告在组装前生成带来源的综合摘要，终稿仍受声明账本审计。参见[交付协议](references/report_delivery.md)、[测试与发布计划](docs/v2.3-report-quality-plan.md)及[宿主测试说明](docs/multi-host-plan.md)。WorkBuddy、DSH 本轮提供候选入口。
 
@@ -114,7 +114,7 @@ git clone https://github.com/brightbear2026/research-agent.git
 cd research-agent
 uv sync
 uv run playwright install chromium   # 首次需要，约下载 ~150MB
-uv run python tools/check_env.py      # 自动读取当前包所需的 Chromium build
+uv run python tools/check_env.py      # 自动读取所需 Chromium build，并实跑一遍最小交付（--skip-smoke 跳过）
 
 ```
 
@@ -402,7 +402,7 @@ git clone https://github.com/brightbear2026/research-agent.git
 cd research-agent
 uv sync
 uv run playwright install chromium   # first run only, ~150MB download
-uv run python tools/check_env.py      # resolves the required browser build dynamically
+uv run python tools/check_env.py      # resolves the required browser build, then runs a minimal delivery (scaffold, HTML, PNG, chart)
 
 ```
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""检查 Python、Playwright 包与浏览器二进制是否相互匹配。"""
+"""检查 Python、Playwright 包与浏览器二进制是否相互匹配，并实跑一遍最小交付链。"""
 from __future__ import annotations
 
 import argparse
@@ -7,6 +7,7 @@ import importlib.metadata
 import importlib.util
 import json
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -79,11 +80,87 @@ def check_environment(*, skip_browser: bool = False) -> list[str]:
     return errors
 
 
+def smoke_check(timeout: int = 120) -> list[str]:
+    """实际跑一遍最小交付：脚手架 → 渲染 HTML → Chromium 导出 PNG → matplotlib 出图。
+
+    版本号和安装目录都对，不代表这些环节在当前环境能跑；这里用真实执行兜底。
+    """
+    errors: list[str] = []
+    repo = Path(__file__).resolve().parent.parent
+    project = repo / "projects" / "_env_smoke"
+    shutil.rmtree(project, ignore_errors=True)
+
+    def run(*cmd: str) -> None:
+        subprocess.run(
+            [sys.executable, "-m", *cmd], cwd=repo, check=True,
+            capture_output=True, text=True, timeout=timeout,
+        )
+
+    try:
+        try:
+            run("tools.scaffold", str(project))
+            run("tools.render_html", str(project / "report" / "research_report.md"), "--root", str(project))
+            html = project / "report" / "research_report.html"
+            if not html.is_file() or "<html" not in html.read_text(encoding="utf-8").lower():
+                errors.append(f"HTML 渲染结果为空或缺 <html>：{html}")
+            else:
+                print("✓ 最小课题：脚手架与 HTML 渲染成功")
+        except subprocess.CalledProcessError as exc:
+            errors.append(f"脚手架或渲染失败：{(exc.stderr or exc.stdout).strip()[-300:]}")
+        except subprocess.TimeoutExpired:
+            errors.append(f"脚手架或渲染超时（{timeout}s）")
+
+        (project / "images").mkdir(parents=True, exist_ok=True)
+        png = project / "images" / "env-smoke.png"
+        try:
+            from playwright.sync_api import sync_playwright
+
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                page = browser.new_page()
+                page.set_content(
+                    "<html><body style='font-family:sans-serif;font-size:24px'>"
+                    "环境冒烟：中文渲染 OK</body></html>"
+                )
+                page.screenshot(path=str(png))
+                browser.close()
+            if not png.is_file() or png.stat().st_size < 1000:
+                errors.append(f"Chromium 导出的 PNG 异常：{png}")
+            else:
+                print(f"✓ Chromium 实际导出 PNG：{png.stat().st_size // 1024} KB")
+        except Exception as exc:  # 启动失败、沙箱限制等都算交付失败
+            errors.append(f"Chromium 实际导出失败：{type(exc).__name__}: {str(exc)[:300]}")
+
+        try:
+            import matplotlib
+
+            matplotlib.use("Agg")
+            import matplotlib.pyplot as plt
+
+            fig, ax = plt.subplots(figsize=(3, 2))
+            ax.bar(["A", "B"], [1, 2])
+            fig.savefig(project / "images" / "env-smoke-chart.png", dpi=80)
+            plt.close(fig)
+            print("✓ matplotlib 出图成功")
+        except Exception as exc:
+            errors.append(f"matplotlib 出图失败：{type(exc).__name__}: {exc}")
+    finally:
+        shutil.rmtree(project, ignore_errors=True)
+    return errors
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="检查研究代理运行环境")
     parser.add_argument("--skip-browser", action="store_true", help="仅检查包内版本映射，不要求已下载浏览器")
+    parser.add_argument("--skip-smoke", action="store_true", help="跳过最小交付冒烟，只做静态检查")
     args = parser.parse_args()
     errors = check_environment(skip_browser=args.skip_browser)
+    if errors:
+        for error in errors:
+            print(f"✗ {error}", file=sys.stderr)
+        return 1
+    if not args.skip_browser and not args.skip_smoke:
+        errors = smoke_check()
     if errors:
         for error in errors:
             print(f"✗ {error}", file=sys.stderr)
