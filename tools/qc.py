@@ -287,6 +287,71 @@ def check_paper_verification(report: Report, root: Path) -> None:
         )
 
 
+COMPLETENESS_PROFILES = {
+    # 每章最少证据数 / 最少 refute 完成数（done 或 partial）/ 最少 pin 完成数（done）
+    "标准": (3, 1, 1),
+    "深度": (6, 2, 2),
+}
+
+
+def check_research_completeness(report: Report, root: Path, depth: str, strict: bool) -> None:
+    """研究完整度门槛：深度档不能靠摘要式章节通过。
+
+    判断密度高不等于研究做够了。这里按深度检查每章证据数、反方与原文锁定任务的完成数，
+    以及整份报告是否至少留档一份一手材料（截图）。老课题没有 search_tasks 时只提醒。
+    """
+    profile = COMPLETENESS_PROFILES.get(depth)
+    if profile is None:
+        return
+    min_ev, min_refute, min_pin = profile
+    path = root / "data" / "chapter_meta.json"
+    if not path.is_file():
+        return
+    try:
+        chapters = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    if not isinstance(chapters, list):
+        return
+
+    failures: list[str] = []
+    legacy = False
+    for ch in chapters:
+        cid = ch.get("chapter_id", "?")
+        ev_count = len(ch.get("data_points") or [])
+        if ev_count < min_ev:
+            failures.append(f"{cid}: 证据 {ev_count} 条 < {min_ev}")
+        tasks = ch.get("search_tasks") or []
+        if tasks:
+            refute = sum(1 for t in tasks if t.get("type") == "refute" and t.get("status") in ("done", "partial"))
+            pin = sum(1 for t in tasks if t.get("type") == "pin" and t.get("status") == "done")
+            if refute < min_refute:
+                failures.append(f"{cid}: 反方检索完成 {refute} < {min_refute}")
+            if pin < min_pin:
+                failures.append(f"{cid}: 原文锁定完成 {pin} < {min_pin}")
+        else:
+            legacy = True
+
+    figures = load_csv(root / "data" / "figures.csv")
+    real_shots = [r for r in figures if "占位" not in (r.get("status") or "") and "失败" not in (r.get("status") or "")]
+    brief_path = root / "sources" / "delivery_brief.json"
+    brief: dict = {}
+    if brief_path.is_file():
+        try:
+            brief = json.loads(brief_path.read_text(encoding="utf-8")) or {}
+        except ValueError:
+            brief = {}
+    if "简报" not in str(brief.get("format", "")) and not real_shots:
+        failures.append("整份报告没有任何一手材料截图留档")
+
+    if legacy:
+        report.warnings.append("研究完整度：部分章节无 search_tasks（老课题），只检查证据数")
+    if failures:
+        add_issue(report, f"研究完整度不足（{depth}）：{failures}", strict)
+    else:
+        report.ok.append(f"研究完整度：{depth} 档门槛通过（证据 ≥{min_ev}/章，反方 ≥{min_refute}，原文锁定 ≥{min_pin}）")
+
+
 def check_evidence_independence(report: Report, root: Path, depth: str, strict: bool) -> None:
     """从 chapter_meta 追踪结论到证据与来源，防止“有 ID 但无交叉验证”。"""
     path = root / "data" / "chapter_meta.json"
@@ -1149,6 +1214,7 @@ def run(
     check_prohibited_content(rep, md_text, strict)
     if check_research_quality(rep, root, strict):
         check_evidence_independence(rep, root, depth, strict)
+    check_research_completeness(rep, root, depth, strict)
     check_figures(rep, md_text, figures, root, strict)
     check_diagrams(rep, md_text, diagrams, figures, root, strict)
     check_delivery_length(rep, delivery_body(md_text), root / "sources" / "delivery_brief.json", strict)

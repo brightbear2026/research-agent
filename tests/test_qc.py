@@ -21,6 +21,7 @@ from tools.qc import (
     check_paper_verification,
     check_prohibited_content,
     check_readability,
+    check_research_completeness,
     check_source_freshness,
     run,
     wayback_snapshot,
@@ -28,6 +29,37 @@ from tools.qc import (
 
 
 class QCTests(unittest.TestCase):
+    def test_research_completeness_gate_by_depth(self) -> None:
+        def chapter(ev: int, refute: int, pin: int, with_tasks: bool = True) -> dict:
+            tasks = [{"task_id": f"ch01-R{i}", "type": "refute", "status": "done"} for i in range(refute)]
+            tasks += [{"task_id": f"ch01-P{i}", "type": "pin", "status": "done"} for i in range(pin)]
+            return {"chapter_id": "ch01", "data_points": [{} for _ in range(ev)], "search_tasks": tasks if with_tasks else []}
+
+        def root_with(meta: dict, shots: int) -> Path:
+            tmp = Path(tempfile.mkdtemp())
+            (tmp / "data").mkdir()
+            (tmp / "data" / "chapter_meta.json").write_text(json.dumps([meta]), encoding="utf-8")
+            rows = "fig_id,status\n" + "".join(f"FIG-{i},已截图\n" for i in range(shots))
+            (tmp / "data" / "figures.csv").write_text(rows, encoding="utf-8")
+            return tmp
+
+        rep = Report()
+        check_research_completeness(rep, root_with(chapter(6, 2, 2), 1), "深度", True)
+        self.assertFalse(rep.errors, rep.errors)
+
+        rep = Report()
+        check_research_completeness(rep, root_with(chapter(3, 1, 0), 0), "深度", True)
+        joined = " ".join(rep.errors)
+        self.assertIn("证据 3 条 < 6", joined)
+        self.assertIn("反方检索完成 1 < 2", joined)
+        self.assertIn("原文锁定完成 0 < 2", joined)
+        self.assertIn("没有任何一手材料截图留档", joined)
+
+        rep = Report()
+        check_research_completeness(rep, root_with(chapter(6, 0, 0, with_tasks=False), 1), "深度", True)
+        self.assertFalse(rep.errors, rep.errors)
+        self.assertTrue(any("老课题" in w for w in rep.warnings))
+
     def test_diagram_requires_static_source_export_index_and_body_reference(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
