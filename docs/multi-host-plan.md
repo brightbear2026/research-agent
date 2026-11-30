@@ -29,7 +29,7 @@
 
 在各宿主的干净环境安装，用同一份小型研究任务验证需求澄清、来源检索、证据定位、分析图、终稿和导出。记录宿主版本、依赖、执行方式、实际生成的产物和未通过项。只通过技能发现或安装检查的宿主，仍需继续验证完整流程。
 
-## v2.3.0-beta.1 候选入口
+## v2.3.0-beta.2 候选入口
 
 Claude Code 和 Hermes 继续使用 README 所列入口。Codex 在保留 `.codex/skills/deep-research-work/` 的同时，新增 `.agents/skills/deep-research/SKILL.md`，放在官方项目级发现目录下；该入口是薄入口，只负责被发现和启动，流程仍指向仓库共享规则。DSH 在本轮按 DeepSeek Harness 测试，其技能发现同样读取项目 `.agents/skills/`；打包候选入口暂保留 `.dsh/skills/deep-research/SKILL.md`，与 `.agents` 入口同源，待客户端实测后二选一。WorkBuddy 本地模式选择本仓库为工作区，在“添加技能 → 上传技能”中导入同一入口打成的 ZIP。可在仓库根运行 `python3 -m zipfile -c deep-research-entry.zip .dsh/skills/deep-research/SKILL.md`。包仅含调度入口，工具和模板来自同事已经打开的完整仓库。以上入口均待客户端实际导入、执行和交付验收。
 
