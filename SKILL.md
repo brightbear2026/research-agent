@@ -1,7 +1,7 @@
 ---
 name: deep-research
 description: "Use when user requests systematic deep research on a topic. Six-phase pipeline (survey → evidence → outline → chapter research → assembly+editing → delivery) producing Markdown+HTML dual-format reports with evidence matrices. Enforces no-fabrication red lines, source tiering, claim-ledger audits, workflow modes, and real screenshots. Ported from Claude Code research-agent v2."
-version: 2.3.0-beta.1
+version: 2.3.0-beta.2
 author: Hermes Agent (ported from brightbear2026/research-agent)
 license: MIT
 platforms: [linux, macos, windows]
@@ -67,7 +67,7 @@ cd <skill_dir> && uv run python tools/check_env.py
 3. **Chapter progress tracking** (`workflow_policy.py register-chapters`): register chapters in Phase 4, track per-chapter status (pending/in_progress/completed/failed), resume from next incomplete chapter after interruption.
 4. **Minimum body character thresholds**: 快速≥4000, 标准≥10000, 深度≥18000 non-whitespace characters (historical v2.1 behavior; superseded in v2.3).
 5. **Scaffold path safety**: projects must be inside `projects/` directory, prevents path traversal.
-6. **check_env.py**: verifies Python version, Playwright package, and Chromium binary consistency.
+6. **check_env.py**: verifies Python version, Playwright package, and Chromium binary consistency, then runs a minimal delivery (scaffold, HTML, real PNG export, chart) so an environment that cannot deliver fails here instead of mid-project (`--skip-smoke` to skip).
 7. **Evidence independence**: chapter conclusions need ≥2 independent sources (by organization/domain), not just ≥2 source_ids that may be from the same org.
 8. **Report depth parameter fixed**: merge.py now correctly propagates the depth parameter from the user-specified value.
 

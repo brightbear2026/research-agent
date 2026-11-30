@@ -13,6 +13,26 @@ from tools.merge import (
 
 
 class MergeTests(unittest.TestCase):
+    def test_synthesis_structure_check(self) -> None:
+        from tools.merge import check_synthesis_structure
+
+        questions = ["MCP 网关在工具调用链路里管什么、管不住什么？"]
+        good = (
+            "## 执行摘要\n\n### 1. MCP 网关在工具调用链路里管什么、管不住什么？\n\n"
+            "**判断：** 甲。\n\n**为什么：** 乙。\n\n**怎么用：** 丙。\n\n"
+            "**证据边界：** 缺数据；出现采购公告会改变判断。\n"
+        )
+        self.assertEqual(check_synthesis_structure(good, questions), [])
+
+        bad = (
+            "## 执行摘要\n\n### 1. 别的标题\n\n"
+            "**判断：** 甲。\n\n**证据边界：** 缺数据。\n"
+        )
+        problems = check_synthesis_structure(bad, questions)
+        self.assertTrue(any("缺少必答问题" in p for p in problems), problems)
+        self.assertTrue(any("缺少 为什么 段" in p for p in problems), problems)
+        self.assertTrue(any("没有写什么信号会改变判断" in p for p in problems), problems)
+
     def test_plain_source_tag_is_parsed(self) -> None:
         text = "结论[[SRC|网页|机构|标题|官网|2025-01-01|https://example.com/a|2026-01-01|A]]"
         match = TAG_RE.search(text)

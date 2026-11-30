@@ -5,10 +5,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.check_env import chromium_install_location, load_chromium_spec
+from tools.check_env import chromium_install_location, load_chromium_spec, smoke_check
 
 
 class EnvironmentCheckTests(unittest.TestCase):
+    def test_smoke_check_runs_minimal_delivery_and_cleans_up(self) -> None:
+        self.assertEqual(smoke_check(), [])
+        self.assertFalse((Path(__file__).resolve().parent.parent / "projects" / "_env_smoke").exists())
+
     def test_reads_chromium_revision_from_installed_package_manifest(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             manifest = Path(tmp) / "browsers.json"
