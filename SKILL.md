@@ -1,7 +1,7 @@
 ---
 name: deep-research
 description: "Use when user requests systematic deep research on a topic. Six-phase pipeline (survey → evidence → outline → chapter research → assembly+editing → delivery) producing Markdown+HTML dual-format reports with evidence matrices. Enforces no-fabrication red lines, source tiering, claim-ledger audits, workflow modes, and real screenshots. Ported from Claude Code research-agent v2."
-version: 2.3.0-beta.3
+version: 2.3.0
 author: Hermes Agent (ported from brightbear2026/research-agent)
 license: MIT
 platforms: [linux, macos, windows]
