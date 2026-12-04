@@ -543,14 +543,14 @@ def emit_controversies(chapters: list[dict[str, Any]]) -> list[dict[str, str]]:
             if not isinstance(item, dict) or item.get("to_matrix") is False:
                 continue
             rows.append({
-                "controversy_id": _first(item, "id") or f"{chapter['chapter_id']}-CV-{len(rows)+1:03d}",
+                "controversy_id": _first(item, "id", "controversy_id") or f"{chapter['chapter_id']}-CV-{len(rows)+1:03d}",
                 "question": _first(item, "topic", "question"),
-                "view_a": _first(item, "side_a", "position_a", "position_A", "pro"),
-                "supporters_a": _first(item, "source_a", "side_a_sources", "evidence_a", "pro_sources"),
-                "view_b": _first(item, "side_b", "position_b", "position_B", "con"),
-                "supporters_b": _first(item, "source_b", "side_b_sources", "evidence_b", "con_sources"),
-                "evidence_comparison": _first(item, "caliber_difference", "evidence_tier", "methodological_difference", "root_cause_of_disagreement"),
-                "research_judgment": _first(item, "resolution", "conditional_conclusion", "resolution_status"),
+                "view_a": _first(item, "side_a", "view_a", "position_a", "position_A", "pro"),
+                "supporters_a": _first(item, "source_a", "supporters_a", "side_a_sources", "evidence_a", "pro_sources"),
+                "view_b": _first(item, "side_b", "view_b", "position_b", "position_B", "con"),
+                "supporters_b": _first(item, "source_b", "supporters_b", "side_b_sources", "evidence_b", "con_sources"),
+                "evidence_comparison": _first(item, "caliber_difference", "evidence_comparison", "evidence_tier", "methodological_difference", "root_cause_of_disagreement"),
+                "research_judgment": _first(item, "resolution", "research_judgment", "conditional_conclusion", "resolution_status"),
             })
     return rows
 

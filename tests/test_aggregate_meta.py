@@ -8,6 +8,7 @@ from pathlib import Path
 
 from tools.aggregate_meta import (
     emit_broker_reports,
+    emit_controversies,
     emit_diagrams,
     emit_evidence,
     run,
@@ -61,6 +62,28 @@ class MigrationTests(unittest.TestCase):
 
 
 class AggregateTests(unittest.TestCase):
+    def test_controversy_matrix_preserves_canonical_and_legacy_fields(self) -> None:
+        row = {
+            "controversy_id": "CV1",
+            "question": "范围是否扩大？",
+            "view_a": "支持扩大",
+            "supporters_a": "S1",
+            "view_b": "反对扩大",
+            "supporters_b": "S2",
+            "evidence_comparison": "样本范围不同",
+            "research_judgment": "仅适用于试点",
+        }
+        legacy = dict(zip(
+            ("id", "topic", "side_a", "source_a", "side_b", "source_b",
+             "caliber_difference", "resolution"),
+            row.values(),
+        ))
+        for entry in (row, legacy):
+            with self.subTest(entry=entry):
+                chapter = valid_chapter()
+                chapter["controversies"] = [entry]
+                self.assertEqual(emit_controversies([chapter]), [row])
+
     def test_diagram_manifest_preserves_source_and_claim_provenance(self) -> None:
         chapter = valid_chapter()
         chapter["diagrams"] = [{
