@@ -19,6 +19,7 @@ from pathlib import Path
 
 import yaml
 
+from tools.browser_runtime import launch_chromium
 from tools.render_html import TEMPLATE_DIR, render, split_frontmatter
 
 SUBTITLE = "内部评审稿"
@@ -44,7 +45,7 @@ def print_pdf(html_path: Path, pdf_path: Path) -> None:
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=True)
+        browser = launch_chromium(p)
         page = browser.new_page()
         page.goto(html_path.resolve().as_uri(), wait_until="load", timeout=60_000)
         try:

@@ -144,7 +144,7 @@ class MergeTests(unittest.TestCase):
             combined = json.loads((root / "data" / "chapter_meta.json").read_text(encoding="utf-8"))
             self.assertEqual(combined[0]["chapter_id"], "ch01")
             ledger = json.loads((root / "data" / "claim_ledger.json").read_text(encoding="utf-8"))
-            self.assertEqual(ledger["ledger_version"], 1)
+            self.assertEqual(ledger["ledger_version"], 2)
 
     def test_require_meta_fails_before_writing_outputs(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

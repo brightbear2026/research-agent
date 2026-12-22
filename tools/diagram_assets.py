@@ -14,9 +14,11 @@ import sys
 from datetime import date
 from pathlib import Path
 
-try:
-    from tools.screenshot import load_existing, resolve_image_output, write_figures
-except ModuleNotFoundError:  # 直接执行 tools/diagram_assets.py
+if __package__:
+    from .browser_runtime import ChromiumLaunchError, launch_chromium
+    from .screenshot import load_existing, resolve_image_output, write_figures
+else:  # 直接执行 tools/diagram_assets.py
+    from browser_runtime import ChromiumLaunchError, launch_chromium
     from screenshot import load_existing, resolve_image_output, write_figures
 
 SUCCESS_STATUS = "已生成(Diagram Design)"
@@ -182,11 +184,7 @@ def run(
     ok = skipped = 0
     try:
         with sync_playwright() as playwright:
-            try:
-                browser = playwright.chromium.launch(headless=True)
-            except Exception:
-                # headless shell 未安装时兜底：改用完整 Chromium 的新 headless 模式（仍为真实渲染）
-                browser = playwright.chromium.launch(headless=True, channel="chromium")
+            browser = launch_chromium(playwright)
             context = browser.new_context(device_scale_factor=scale, locale="zh-CN")
             page = context.new_page()
             for row, source, output in prepared:
@@ -212,8 +210,11 @@ def run(
                     print(f"  ✗ {fig_id}: {reason}", file=sys.stderr)
             context.close()
             browser.close()
+    except ChromiumLaunchError as exc:
+        print(f"✗ {exc}", file=sys.stderr)
+        return 1
     except Exception as exc:
-        print(f"✗ Playwright 启动失败: {exc}\n请运行 uv run playwright install chromium", file=sys.stderr)
+        print(f"✗ Playwright 图形导出失败: {exc}", file=sys.stderr)
         return 1
 
     for row, _ in failures:

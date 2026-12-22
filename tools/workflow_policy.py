@@ -14,6 +14,15 @@ from typing import Any
 
 import yaml
 
+if __package__:
+    from .analysis_review import validate_plan
+    from .delivery import acceptance
+    from .research_quality import planned_questions
+else:
+    from analysis_review import validate_plan
+    from delivery import acceptance
+    from research_quality import planned_questions
+
 
 STATE_REL = ".research-workflow.json"
 DEFAULT_CONFIG = Path(__file__).resolve().parents[1] / "config" / "workflow_modes.yaml"
@@ -135,6 +144,7 @@ def advance_state(
     config: dict[str, Any],
     *,
     confirmed: bool = False,
+    root: Path | None = None,
 ) -> tuple[dict[str, Any], str]:
     """完成当前阶段并推进；需要确认时未确认则不改变状态。"""
     if state.get("workflow_status") != "running":
@@ -153,6 +163,34 @@ def advance_state(
         return state, "needs_confirmation"
 
     updated = json.loads(json.dumps(state, ensure_ascii=False))
+    if phase == "outline" and root is not None:
+        brief_path = root / "sources/delivery_brief.json"
+        if brief_path.is_file():
+            brief = json.loads(brief_path.read_text(encoding="utf-8"))
+            if not isinstance(brief, dict):
+                raise ValueError("交付约定须为对象")
+            if "analysis_plan" in brief:
+                if brief["analysis_plan"] != {}:
+                    validate_plan(brief["analysis_plan"])
+                updated["outline_analysis_plan"] = brief["analysis_plan"]
+            if "p0_questions" in brief:
+                planned_questions(brief["p0_questions"])
+                updated["outline_p0_questions"] = brief["p0_questions"]
+    if mode != "plan" and phase == policy["stop_after"]:
+        if root is None:
+            return state, "qc_required"
+        action, receipt = acceptance(root)
+        if action != "accepted":
+            return state, action
+        if state.get("outline_p0_questions"):
+            brief = json.loads((root / "sources/delivery_brief.json").read_text(encoding="utf-8"))
+            if not planned_questions(state["outline_p0_questions"]) <= planned_questions(brief.get("p0_questions")):
+                return state, "qc_failed"
+        updated["delivery_digest"] = receipt["delivery_digest"]
+        updated["delivery_status"] = action
+        updated["completeness_debt"] = _debt_summary(receipt, root / "data/qc_debt.json")
+    # Archive browsing is a separate, explicit operation. Drop old v3.0 pointers on resume.
+    updated.pop("memory", None)
     if needs_confirmation:
         updated["confirmation_count"] += 1
     if phase not in updated["completed_phases"]:
@@ -222,6 +260,38 @@ def state_path(root: Path) -> Path:
     return root.resolve() / STATE_REL
 
 
+def _debt_summary(data: dict, path: Path) -> dict:
+    summary = data.get("summary") or {}
+    return {
+        "warnings": int(summary.get("warnings", 0)),
+        "errors": int(summary.get("errors", 0)),
+        "by_category": summary.get("by_category") or {},
+        "core_passed": bool(data.get("core_passed")),
+        "source": str(path),
+        "at": now_iso(),
+    }
+
+
+def record_usage(state: dict, phase: str, kind: str, *, tokens: int | None = None,
+                 tool_calls: int | None = None, new_evidence: int | None = None) -> dict:
+    """Host-reported cumulative counters, separately for initial and follow-up work."""
+    if phase not in load_config()["phases"] or kind not in ("initial", "followup"):
+        raise ValueError("无效的研究阶段或用量分类")
+    supplied = {"tokens": tokens, "tool_calls": tool_calls, "new_evidence": new_evidence}
+    if all(value is None for value in supplied.values()):
+        raise ValueError("至少提供一项累计用量")
+    updated = json.loads(json.dumps(state, ensure_ascii=False))
+    usage = updated.setdefault("telemetry", {}).setdefault("usage", {})
+    counters = usage.setdefault(phase, {}).setdefault(kind, dict.fromkeys(supplied))
+    for key, value in supplied.items():
+        if value is not None:
+            if type(value) is not int or value < 0:
+                raise ValueError(f"{key} 必须为非负整数")
+            counters[key] = value
+    updated["updated_at"] = now_iso()
+    return updated
+
+
 def write_time_breakdown(root: Path, state: dict[str, Any]) -> None:
     """把阶段/章节耗时写为 data/time_breakdown.json（advisory 遥测，best-effort）。
 
@@ -254,6 +324,7 @@ def write_time_breakdown(root: Path, state: dict[str, Any]) -> None:
             "mode": state.get("mode"),
             "workflow_status": state.get("workflow_status"),
             "phases": phases,
+            "usage": (state.get("telemetry") or {}).get("usage", {}),
             "chapters": chapters,
             "note": "墙钟时长含确认等待与中断挂起；仅作遥测，不构成质量评价",
         }
@@ -265,7 +336,21 @@ def write_time_breakdown(root: Path, state: dict[str, Any]) -> None:
 
 
 def load_state(root: Path) -> dict[str, Any]:
-    return json.loads(state_path(root).read_text(encoding="utf-8"))
+    state = json.loads(state_path(root).read_text(encoding="utf-8"))
+    if state.get("workflow_status") == "completed":
+        if not state.get("delivery_digest"):
+            state["delivery_status"] = "legacy_unverified"
+            return state
+        action, record = acceptance(root)
+        if action == "accepted" and record["delivery_digest"] != state["delivery_digest"]:
+            action = "qc_stale"
+        state["delivery_status"] = action
+        if action != "accepted":
+            state.update(workflow_status="running", phase="deliver", phase_status="in_progress",
+                         phase_started_at=now_iso(), completeness_debt=None)
+            state["completed_phases"] = [p for p in state["completed_phases"] if p != "deliver"]
+            state.pop("delivery_digest", None)
+    return state
 
 
 def save_state(root: Path, state: dict[str, Any]) -> None:
@@ -297,6 +382,8 @@ def _print_state(state: dict[str, Any], action: str = "") -> None:
         "chapter_counts": chapter_counts,
         "next_incomplete_chapter": next_incomplete_chapter(state),
         "completeness_debt": state.get("completeness_debt"),
+        "delivery_status": state.get("delivery_status"),
+        "usage": (state.get("telemetry") or {}).get("usage", {}),
     }
     print(json.dumps(payload, ensure_ascii=False, indent=2))
 
@@ -328,6 +415,13 @@ def main() -> int:
     chapter.add_argument("--status", choices=("pending", "in_progress", "completed", "failed"), required=True)
     next_chapter = sub.add_parser("next-chapter")
     next_chapter.add_argument("--root", required=True)
+    usage = sub.add_parser("record-usage")
+    usage.add_argument("--root", required=True)
+    usage.add_argument("--phase", required=True)
+    usage.add_argument("--kind", choices=("initial", "followup"), required=True)
+    usage.add_argument("--tokens", type=int)
+    usage.add_argument("--tool-calls", type=int)
+    usage.add_argument("--new-evidence", type=int)
     record_debt = sub.add_parser("record-debt")
     record_debt.add_argument("--root", required=True)
     record_debt.add_argument(
@@ -371,23 +465,19 @@ def main() -> int:
             )
             action = f"chapter_{args.status}"
         elif args.command == "advance":
-            updated, action = advance_state(state, config, confirmed=args.confirmed)
+            updated, action = advance_state(state, config, confirmed=args.confirmed, root=root)
+        elif args.command == "record-usage":
+            updated = record_usage(state, args.phase, args.kind, tokens=args.tokens,
+                                   tool_calls=args.tool_calls, new_evidence=args.new_evidence)
+            action = "usage_recorded"
         elif args.command == "record-debt":
             from_path = (
                 Path(args.from_path).resolve() if args.from_path
                 else root / "data" / "qc_debt.json"
             )
             data = json.loads(from_path.read_text(encoding="utf-8"))
-            summary = data.get("summary", {}) or {}
             updated = json.loads(json.dumps(state, ensure_ascii=False))
-            updated["completeness_debt"] = {
-                "warnings": int(summary.get("warnings", 0)),
-                "errors": int(summary.get("errors", 0)),
-                "by_category": summary.get("by_category", {}) or {},
-                "core_passed": bool(data.get("core_passed")),
-                "source": str(from_path),
-                "at": now_iso(),
-            }
+            updated["completeness_debt"] = _debt_summary(data, from_path)
             updated["updated_at"] = now_iso()
             action = "debt_recorded"
         else:
@@ -402,6 +492,8 @@ def main() -> int:
             return 3
         if action in {"chapters_not_registered", "chapters_incomplete"}:
             return 4
+        if action in {"qc_required", "qc_failed", "qc_stale"}:
+            return 5
         return 0
     except (OSError, json.JSONDecodeError, ValueError, KeyError) as exc:
         print(f"✗ workflow 状态处理失败：{exc}", file=sys.stderr)

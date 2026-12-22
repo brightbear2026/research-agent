@@ -11,8 +11,10 @@ from tools.claim_ledger import audit_text
 from tools.merge import main as merge
 from tools.qc import run as qc
 from tools.scaffold import scaffold
+from tools.render_html import render, TEMPLATE_DIR
+from tools.delivery import acceptance
 from tools.workflow_policy import (
-    advance_state,
+    advance_state, load_state, save_state,
     initial_state,
     load_config,
     register_chapters,
@@ -25,13 +27,15 @@ class EndToEndWorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "project"
             scaffold(root, force=False, allowed_parent=root.parent)
+            (root / "sources/delivery_brief.json").write_text('{"p0_questions":{"ch01":["Q1"]}}')
             config = load_config()
             state = initial_state("execution", config)
             for expected in ("kickoff", "survey", "outline"):
                 self.assertEqual(state["phase"], expected)
-                state, action = advance_state(state, config)
+                state, action = advance_state(state, config, root=root)
                 self.assertEqual(action, "advanced")
 
+            save_state(root, state)
             state = register_chapters(state, ["ch01"])
             state = update_chapter_status(state, "ch01", "in_progress")
 
@@ -47,6 +51,9 @@ class EndToEndWorkflowTests(unittest.TestCase):
                 encoding="utf-8",
             )
             meta = {
+                "research_questions": [{"question_id": "Q1", "question": "规模多大？", "priority": "P0",
+                                        "answer": "2025 年中国目标市场规模为 10 亿元",
+                                        "status": "answered", "evidence_ids": ["E1", "E2"]}],
                 "schema_version": 2,
                 "chapter_id": "ch01", "title": "市场", "reader_question": "规模多大？",
                 "thesis": "市场规模为 10 亿元", "argument_role": "量化市场",
@@ -79,7 +86,24 @@ class EndToEndWorkflowTests(unittest.TestCase):
 
             final = root / "report" / "research_report.md"
             final.write_text(assembled, encoding="utf-8")
-            final.with_suffix(".html").write_text("<html><body>ok</body></html>", encoding="utf-8")
+            html = final.with_suffix(".html")
+            render(final, html, root, TEMPLATE_DIR / "report.html.j2")
+            for flags in ({"strict": False}, {"strict": True, "skip_readability": True}):
+                self.assertEqual(qc(root, final, skip_links=True, depth="快速", **flags), 0)
+                self.assertEqual(acceptance(root)[0], "qc_required")
+            alternate = final.with_name("preview.md")
+            alternate.write_text(assembled)
+            alternate.with_suffix(".html").write_bytes(html.read_bytes())
+            self.assertEqual(qc(root, alternate, True, True, "快速"), 0)
+            self.assertEqual(acceptance(root)[0], "qc_required")
+            self.assertEqual(qc(root, final, True, True, "标准"), 1)
+            self.assertEqual(acceptance(root)[0], "qc_failed")
+            brief = root / "sources/delivery_brief.json"
+            original = brief.read_bytes()
+            brief.write_text("{}")
+            self.assertEqual(qc(root, final, True, True, "快速"), 1)
+            self.assertEqual(acceptance(root)[0], "qc_failed")
+            brief.write_bytes(original)
             self.assertEqual(
                 qc(
                     root,
@@ -95,9 +119,20 @@ class EndToEndWorkflowTests(unittest.TestCase):
 
             for expected in ("research", "assemble", "deliver"):
                 self.assertEqual(state["phase"], expected)
-                state, _ = advance_state(state, config)
+                if expected == "deliver":
+                    original_html = html.read_bytes()
+                    html.write_bytes(original_html + b"<!-- edited -->")
+                    self.assertEqual(advance_state(state, config, root=root)[1], "qc_stale")
+                    html.write_bytes(original_html)
+                state, _ = advance_state(state, config, root=root)
             self.assertEqual(state["workflow_status"], "completed")
             self.assertEqual(state["confirmation_count"], 0)
+            self.assertTrue(state["completeness_debt"]["core_passed"])
+            save_state(root, state)
+            self.assertEqual(load_state(root)["delivery_status"], "accepted")
+            final.write_text(assembled + "\n变动")
+            self.assertEqual(load_state(root)["workflow_status"], "running")
+            self.assertEqual(load_state(root)["delivery_status"], "qc_stale")
 
 
 if __name__ == "__main__":

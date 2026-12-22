@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""render_html.py — 把 Markdown 报告渲染为自包含 HTML。
+"""render_html.py — 把 Markdown 报告渲染为 HTML，默认保留项目图片相对路径。
 
 单一事实源：`report.md` 为规范叙事；引用 `[n]`、图片元数据、表格均从
 `data/citations.csv` 与 `data/figures.csv` 派生，保证 MD 与 HTML 一致。
@@ -14,10 +14,10 @@ import argparse
 import csv
 import re
 import sys
-from html import escape as html_escape
+from html import escape as html_escape, unescape
 from pathlib import Path
 
-from jinja2 import Environment, FileSystemLoader, select_autoescape
+from jinja2 import Environment, FileSystemLoader
 from markdown_it import MarkdownIt
 import yaml
 
@@ -55,13 +55,72 @@ def assign_heading_ids(body_html: str) -> tuple[str, list[dict]]:
         level = int(m.group(1))
         inner = m.group(2)
         hid = f"sec-{counter}"
-        text = re.sub(r"<[^>]+>", "", inner).strip()
+        text = unescape(re.sub(r"<[^>]+>", "", inner)).strip()
         if text:
             nav.append({"level": level, "text": text, "id": hid})
         return f'<h{level} id="{hid}">{inner}</h{level}>'
 
     new_html = re.sub(r"<h([1-3])>(.*?)</h\1>", repl, body_html, flags=re.DOTALL)
     return new_html, nav
+
+
+def chapter_groups(nav: list[dict]) -> list[dict]:
+    """Use the highest available heading level and keep the bibliography independent."""
+    groups = []
+    top = min((item["level"] for item in nav), default=1)
+    for item in nav:
+        if (item["level"] == top or item["text"] == "参考文献"
+                or not groups or groups[-1]["level"] != top):
+            title = item["text"]
+            match = re.match(r"^第\s*(\d+)\s*章\s*[：:]?\s*(.+)$", title)
+            groups.append({**item, "children": [], "label": match[2] if match else title,
+                           "folio": match[1].zfill(2) if match else ""})
+        else:
+            groups[-1]["children"].append(item)
+    return groups
+
+
+def format_reading(body: str, nav: list[dict]) -> str:
+    """Keep old anchors. Suppress only a plain list duplicating the actual chapter names."""
+    toc = re.match(r'^<h2 id="sec-1">目录</h2>\s*<ul>\s*((?:<li>[^<]*</li>\s*)+)</ul>\s*<hr />\s*', body)
+    if toc:
+        titles = [unescape(t) for t in re.findall(r"<li>([^<]*)</li>", toc[1])]
+        headings = [r["text"] for r in nav if r["level"] == 1]
+        if headings == titles or headings == ["综合摘要", *titles]:
+            nav.pop(0)
+            body = '<span id="sec-1"></span>\n' + body[toc.end():]
+    body = re.sub(r'(<h1 id="sec-\d+")>综合摘要</h1>', r'\1 class="summary">综合摘要</h1>', body)
+    # A short reading path through a long chapter, without hiding any evidence.
+    paths = {}
+    chapters = chapter_groups(nav)
+    for i, chapter in enumerate(chapters):
+        if not chapter["folio"]:
+            continue
+        targets = [(c["id"], c["text"]) for c in chapter["children"]
+                   if c["level"] == 2 and c["text"] in {"证据边界", "对决策的含义"}]
+        if i + 1 < len(chapters) and chapters[i + 1]["folio"]:
+            targets.append((chapters[i + 1]["id"], "下一章"))
+        if targets:
+            links = "".join(f'<a href="#{hid}">{label}</a>' for hid, label in targets)
+            paths[chapter["id"]] = f'<nav class="chapter-links" aria-label="章内速读">{links}</nav>'
+    body = re.sub(r'<h1 id="(sec-\d+)">.*?</h1>', lambda m: m[0] + paths.get(m[1], ""), body)
+    body = re.sub(r'(<h2 id="sec-\d+")>(本章结论|证据边界|对决策的含义)</h2>',
+                  r'\1 class="landmark">\2</h2>', body)
+    roles = {
+        "决策问题": "question", "研究判断": "judgment", "判断": "answer", "建议行动": "action",
+        "尚未证实": "limit", "证据边界": "limit", "改判条件": "action", "综合分析": "analysis",
+        "可能机制": "reason", "另一种解释": "reason", "如何验证": "test", "证据缺口": "limit",
+        "为什么": "reason", "证据在哪一章": "locator",
+    }
+    def label(match: re.Match) -> str:
+        kind = roles.get(match[1].rstrip("：:"))
+        if kind:
+            return f'<p class="line {kind}"><strong>{match[1]}</strong>'
+        if re.match(r"^\d{2}　", match[1]):
+            return f'<p class="check-title"><strong>{match[1]}</strong>'
+        return match[0]
+
+    return re.sub(r"<p><strong>([^<\n]+)</strong>", label, body)
 
 
 TAG_MAP = {  # 行内标签 → HTML span
@@ -128,7 +187,7 @@ def enhance_figures(body_html: str, figures: list[dict]) -> str:
         src = sm.group(1) if sm else ""
         alt = am.group(1) if am else ""
         row = fig_for(src)
-        title = (row.get("title") if row else "") or alt or Path(src).name
+        title = html_escape((row.get("title") if row else "") or unescape(alt) or Path(src).name)
         cap_parts = [f"<b>{title}</b>"]
         if row and row.get("source_org"):
             seg = f"来源：{row['source_org']}"
@@ -137,9 +196,7 @@ def enhance_figures(body_html: str, figures: list[dict]) -> str:
                 seg += f"，{dd}"
             if row.get("publish_date"):
                 seg += f"，{row['publish_date']}"
-            cap_parts.append(seg)
-        elif alt:
-            cap_parts.append(f"来源：{alt}")
+            cap_parts.append(html_escape(seg))
         caption = "。".join(cap_parts)
         if not caption.endswith("。"):
             caption += "。"
@@ -150,11 +207,13 @@ def enhance_figures(body_html: str, figures: list[dict]) -> str:
             display_src = "../" + src
         else:
             display_src = src
-        image = f'<img src="{display_src}" alt="{alt}">'
+        image = f'<img src="{display_src}" alt="{alt or title}" decoding="async">'
         if status == "已截图":
             image = f'<a class="source-capture" href="{display_src}" aria-label="查看原图">{image}</a>'
-        return (f'<figure>{image}'
-                f'<figcaption>{caption}{note}</figcaption></figure>')
+        if len(cap_parts) > 1 and len(cap_parts[1]) > 90:
+            caption = (f'{cap_parts[0]}<details><summary>查看图表来源</summary>'
+                       f'{cap_parts[1]}</details>')
+        return f'<figure>{image}<figcaption>{caption}{note}</figcaption></figure>'
 
     # <p><img ...></p>  →  <figure>（重建干净的 img 标签）
     body_html = re.sub(
@@ -167,9 +226,14 @@ def enhance_figures(body_html: str, figures: list[dict]) -> str:
 
 def wrap_tables(body_html: str) -> str:
     """给每个 <table> 包 <div class="table-wrap">：宽表横向滚动，不撑破布局。"""
+    def wrap(match: re.Match) -> str:
+        table = match[1]
+        metrics = re.match(r"<table>\s*<thead>\s*<tr>\s*<th>观察值</th>\s*<th>统计口径</th>\s*<th>证据与限制</th>", table)
+        kind = " metric-table" if metrics else ""
+        return f'<div class="table-wrap{kind}" tabindex="0" role="region" aria-label="数据表">{table}</div>'
     return re.sub(
         r"(<table\b.*?</table>)",
-        r'<div class="table-wrap">\1</div>',
+        wrap,
         body_html, flags=re.DOTALL,
     )
 
@@ -212,7 +276,7 @@ def enhance_timelines(body_html: str) -> str:
     return ul_re.sub(convert, body_html)
 
 
-def link_citations(body_html: str) -> set[int]:
+def link_citations(body_html: str) -> tuple[str, set[int]]:
     """把 [n] 转成锚链接，返回被引用的 id 集合。"""
     cited: set[int] = set()
 
@@ -222,7 +286,10 @@ def link_citations(body_html: str) -> set[int]:
         return (f'<sup class="cite"><a href="#ref-{n}" '
                 f'aria-label="参考文献 {n}">{n}</a></sup>')
 
-    body_html = re.sub(r"\[(\d{1,4})\]", repl, body_html)
+    pattern = r'(<(?:pre|code|a)\b[^>]*>.*?</(?:pre|code|a)>|<!--.*?-->|<[^>]+>)'
+    pieces = re.split(pattern, body_html, flags=re.DOTALL)
+    pieces[::2] = [re.sub(r"\[(\d{1,4})\]", repl, piece) for piece in pieces[::2]]
+    body_html = "".join(pieces)
     return body_html, cited
 
 
@@ -243,7 +310,7 @@ def build_refs(citations: list[dict], cited: set[int]) -> str:
         if n not in rows:
             items.append(f'<li value="{n}"><i>引用 {n}：暂未在 citations.csv 登记</i></li>')
             continue
-        r = rows[n]
+        r = {k: html_escape(v) if isinstance(v, str) else "" for k, v in rows[n].items()}
         seg = []
         author = r.get("author_org", "").strip()
         if author:
@@ -261,7 +328,7 @@ def build_refs(citations: list[dict], cited: set[int]) -> str:
         if tail:
             seg.append(", ".join(tail))
         url = r.get("url", "").strip()
-        if url:
+        if url.startswith(("https://", "http://")):
             seg.append(f'<a href="{url}" target="_blank" rel="noopener">{url}</a>')
         extra = []
         doi = r.get("doi_or_id", "").strip()
@@ -279,11 +346,11 @@ def build_refs(citations: list[dict], cited: set[int]) -> str:
         line = ". ".join(s for s in seg if s)
         if extra:
             line += "（" + "；".join(extra) + "）"
-        items.append(f'<li value="{n}">{line}.</li>')
+        items.append(f'<li value="{n}" id="ref-{n}">{line}.</li>')
     return "<ol>\n" + "\n".join(items) + "\n</ol>"
 
 
-def render(md_path: Path, out_path: Path, root: Path, template_path: Path) -> None:
+def render_body(md_path: Path, root: Path) -> tuple[dict, list[dict], str, str, set[int]]:
     text = md_path.read_text(encoding="utf-8")
     meta, body_md = split_frontmatter(text)
 
@@ -312,6 +379,7 @@ def render(md_path: Path, out_path: Path, root: Path, template_path: Path) -> No
     body_html = md.render(body_md)
 
     body_html, nav = assign_heading_ids(body_html)
+    body_html = format_reading(body_html, nav)
     body_html = render_inline_tags(body_html)
     figures = load_csv_dicts(root / "data" / "figures.csv")
     body_html = enhance_figures(body_html, figures)
@@ -321,20 +389,29 @@ def render(md_path: Path, out_path: Path, root: Path, template_path: Path) -> No
 
     citations = load_csv_dicts(root / "data" / "citations.csv")
     # 若 MD 已含参考文献（由 merge.py 写入），则不重复注入，避免 HTML 出现双份
-    refs_html = "" if 'id="ref-1"' in body_html else build_refs(citations, cited)
+    refs_html = "" if re.search(r'<li\b[^>]*\bid="ref-\d+"', body_html) else build_refs(citations, cited)
 
-    env = Environment(loader=FileSystemLoader(str(template_path.parent)),
-                      autoescape=select_autoescape(default=False))
+    return meta, nav, body_html, refs_html, cited
+
+
+def render(md_path: Path, out_path: Path, root: Path, template_path: Path) -> None:
+    meta, nav, body_html, refs_html, cited = render_body(md_path, root)
+    env = Environment(loader=FileSystemLoader(str(template_path.parent)), autoescape=True,
+                      trim_blocks=True, lstrip_blocks=True)
     tmpl = env.get_template(template_path.name)
-    html = tmpl.render(meta=meta, nav=nav, body_html=body_html, refs_html=refs_html)
+    groups = chapter_groups(nav)
+    if refs_html:
+        groups.append({"id": "references-section", "label": "参考文献", "children": []})
+    html = tmpl.render(meta=meta, nav=nav, groups=groups, body_html=body_html, refs_html=refs_html,
+                       has_mermaid='<div class="mermaid' in body_html, cited_count=len(cited))
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(html, encoding="utf-8")
-    print(f"✓ HTML 已生成: {out_path}（导航 {len(nav)} 项，引用 {len(cited)} 个，参考 {len(refs_html.split(chr(10)))} 行）")
+    print(f"✓ HTML 已生成: {out_path}（目录 {len(groups)} 组，标题 {len(nav)} 项，引用 {len(cited)} 个）")
 
 
 def main() -> None:
-    ap = argparse.ArgumentParser(description="Markdown 报告 → 自包含 HTML")
+    ap = argparse.ArgumentParser(description="Markdown 报告 → 项目 HTML")
     ap.add_argument("md", help="report.md 路径")
     ap.add_argument("out", nargs="?", default=None, help="输出 html 路径（默认同名 .html）")
     ap.add_argument("--root", default=None, help="项目根（默认 md 所在目录上溯到含 data/ 的目录）")

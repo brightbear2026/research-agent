@@ -30,9 +30,11 @@ from pathlib import Path
 import yaml
 
 try:
+    from tools import analysis_review
     from tools.claim_ledger import build_ledger, write_ledger
     from tools.source_identity import canonical_url_key
 except ModuleNotFoundError:  # 兼容直接执行 python tools/merge.py
+    import analysis_review
     from claim_ledger import build_ledger, write_ledger
     from source_identity import canonical_url_key
 
@@ -289,21 +291,25 @@ def main() -> int:
 
     toc = "## 目录\n\n" + "\n".join(toc_lines) + "\n\n---\n\n" if toc_lines else ""
     synthesis_file = report_dir / "_synthesis.md"
-    new_brief = (root / "sources" / "delivery_brief.json").is_file()
-    if (args.require_synthesis or new_brief) and len(drafts) > 1 and not synthesis_file.is_file():
-        sys.exit("✗ 多章报告缺少跨章综合 report/_synthesis.md")
+    brief_path = root / "sources/delivery_brief.json"
+    try:
+        brief = json.loads(brief_path.read_text(encoding="utf-8")) if brief_path.is_file() else {}
+        if not isinstance(brief, dict):
+            raise ValueError("交付约定须为对象")
+        if brief.get("analysis_plan") and missing_meta:
+            raise ValueError(f"跨章分析缺少章节元数据：{missing_meta}")
+        entries = analysis_review.load(root, brief, chapter_meta, list(num_to_row.values()))
+    except (OSError, ValueError) as exc:
+        sys.exit(f"✗ 分析验收失败：{exc}")
+    if (entries or ((args.require_synthesis or brief_path.is_file()) and len(drafts) > 1)) and not synthesis_file.is_file():
+        sys.exit("✗ 缺少跨章综合 report/_synthesis.md")
     if synthesis_file.exists():
         synthesis = synthesis_file.read_text(encoding="utf-8").strip()
-        if not synthesis or not TAG_RE.search(synthesis) or re.search(r"\[\d{1,4}\]", synthesis):
-            sys.exit("✗ 综合摘要需要复用章节源标签，不能写空稿或手填引用编号")
-        brief_questions: list[str] = []
-        brief_path = root / "sources" / "delivery_brief.json"
-        if brief_path.is_file():
-            try:
-                brief = json.loads(brief_path.read_text(encoding="utf-8")) or {}
-                brief_questions = [str(q) for q in (brief.get("questions") or [])]
-            except ValueError:
-                brief_questions = []
+        if not synthesis or re.search(r"\[\d{1,4}\]", synthesis):
+            sys.exit("✗ 综合摘要不能写空稿或手填引用编号")
+        if not TAG_RE.search(synthesis) and not any(e["facts"] for e in entries.values()):
+            sys.exit("✗ 综合摘要需要复用章节源标签")
+        brief_questions = [str(q) for q in (brief.get("questions") or [])]
         if brief_questions:
             problems = check_synthesis_structure(synthesis, brief_questions)
             if problems:
@@ -312,7 +318,14 @@ def main() -> int:
             inner = normalize_tag_inner(match.group(1).strip())
             if (norm_key(extract_url(inner)) or inner) not in key_to_num:
                 sys.exit("✗ 综合摘要引用了章节未登记的来源，请先回到研究阶段核证")
-        body_chunks.insert(0, TAG_RE.sub(repl, synthesis))
+        try:
+            summary = analysis_review.insert(TAG_RE.sub(repl, synthesis), entries)
+            errors = analysis_review.verify_visible(entries, summary)
+            if errors:
+                raise ValueError(" / ".join(errors))
+        except ValueError as exc:
+            sys.exit(f"✗ 分析验收失败：{exc}")
+        body_chunks.insert(0, summary)
     body = ("\n\n---\n\n".join(body_chunks)) + "\n"
 
     frontmatter_data = {
@@ -354,10 +367,10 @@ def main() -> int:
         encoding="utf-8",
     )
     claim_ledger_path = root / "data" / "claim_ledger.json"
-    write_ledger(
-        claim_ledger_path,
-        build_ledger(frontmatter + toc + body + tail, chapter_meta, str(report_md)),
-    )
+    ledger = build_ledger(frontmatter + toc + body + tail, chapter_meta, str(report_md))
+    if entries:
+        ledger["analysis_digest"] = analysis_review.digest(entries)
+    write_ledger(claim_ledger_path, ledger)
 
     print(f"✓ 合并 {len(chapter_texts)} 章 → {report_md}")
     print(f"✓ 去重源标签 → {counter} 条引用写入 {citations_path}")

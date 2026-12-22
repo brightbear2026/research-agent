@@ -1,0 +1,3 @@
+conclusion_id,core_conclusion,supporting_evidence,opposing_evidence,limitations
+C1,首次自动关单率不能直接用于排班,queue.csv 中有 720 单首次自动关单,queue.csv 中有 90 单在七天内重开,七天内未重开也不能证明客户满意
+C2,本例两种流程的人工耗时相差 10%,hours.csv 中总计 6000 和 5400 分钟,hours.csv 中返工和抽检占用 2040 分钟,无法推断高峰期最低在岗人数

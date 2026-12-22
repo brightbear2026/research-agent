@@ -87,6 +87,17 @@
       },
       "additionalProperties": true
     },
+    "evidenceRoleNotes": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["support", "oppose"],
+        "properties": {
+          "support": {"type": "string", "minLength": 1},
+          "oppose": {"type": "string", "minLength": 1}
+        }
+      }
+    },
     "claim": {
       "type": "object",
       "required": [
@@ -98,6 +109,7 @@
         "text": {"type": "string", "minLength": 1},
         "source_ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
         "supporting_evidence_ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "evidence_role_notes": {"$ref": "#/$defs/evidenceRoleNotes"},
         "opposing_evidence_ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
         "confidence": {"$ref": "#/$defs/confidence"},
         "limitations": {"type": "array", "items": {"type": "string"}},
@@ -142,6 +154,7 @@
         "claim_id": {"type": "string", "minLength": 1},
         "judgment": {"type": "string", "minLength": 1},
         "supporting_evidence_ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "evidence_role_notes": {"$ref": "#/$defs/evidenceRoleNotes"},
         "opposing_evidence_ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
         "conditions": {"type": "string"},
         "time_range": {"type": "string"},
@@ -170,6 +183,9 @@
         "question": {"type": "string", "minLength": 1},
         "status": {"enum": ["answered", "partial", "unanswered"]},
         "evidence_ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
+        "priority": {"enum": ["P0", "P1", "P2", "高", null]},
+        "answer": {"type": "string"},
+        "decision_impact": {"type": "string"},
         "gap_reason": {"type": "string"}
       }
     },

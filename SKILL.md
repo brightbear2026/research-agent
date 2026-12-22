@@ -1,7 +1,7 @@
 ---
 name: deep-research
 description: "Use when user requests systematic deep research on a topic. Six-phase pipeline (survey → evidence → outline → chapter research → assembly+editing → delivery) producing Markdown+HTML dual-format reports with evidence matrices. Enforces no-fabrication red lines, source tiering, claim-ledger audits, workflow modes, and real screenshots. Ported from Claude Code research-agent v2."
-version: 2.3.0
+version: 3.2.0
 author: Hermes Agent (ported from brightbear2026/research-agent)
 license: MIT
 platforms: [linux, macos, windows]
@@ -93,7 +93,7 @@ cd <skill_dir> && uv run python tools/check_env.py
 
 ## Phase 0: Parse & Initialize
 
-1. **Each topic starts fresh** — do NOT read other topics under `projects/` as background input unless user explicitly requests.
+1. Define the current decision, audience, scope, data cutoff and falsification criteria independently. Do not consult sibling projects, private watch lists or old kickoff briefs for new research.
 2. Parse `depth` (default: 标准/standard) and `mode` (default: regular) from user args.
 3. Project dir = `projects/<topic-slug>` (kebab-case). One slug per topic, never reuse.
 4. Scaffold: `cd <skill_dir> && uv run python tools/scaffold.py projects/<slug>`
@@ -117,6 +117,8 @@ Write output to `sources/stage1_kickoff.md`:
 
 ## Phase 2: Broad Survey
 
+Collect current sources and record an initial judgment and contrary evidence. Ignore legacy `sources/prior_research.md`. Only for an explicit continuation or archive request, follow `references/research_memory.md` within the requested scope. Recheck dates, product versions, population and measurement definitions. A changed question requires a new baseline. See `references/benchmark.md` for post-delivery comparisons.
+
 Read the Phase 2 source dimensions from the canonical `.claude/commands/deep-research.md` before running the survey, then write the resulting lists to `sources/stage2_survey.md`. Do not maintain a separate fixed dimension list here; this keeps Hermes aligned when the canonical workflow adds source types such as broker/investment-bank research.
 
 → Call `advance`. Confirm if `needs_confirmation`.
@@ -124,8 +126,8 @@ Read the Phase 2 source dimensions from the canonical `.claude/commands/deep-res
 ## Phase 3: Argument Map & Formal Outline
 
 1. Produce `sources/stage3_argument_map.yaml`.
-2. Produce `sources/stage3_outline.md` (three-level outline).
-3. Map each must-answer question from the kickoff brief to its chapter. Carry its acceptance criteria into the research card. In plan mode, resolve outstanding choices at outline confirmation and apply corrections before stopping. Each chapter lists: reader question, one-line conclusion, role, dependencies, delivery format, evidence needed.
+2. Produce `sources/stage3_outline.md` (three-level outline). For decisions with plausible alternative explanations, register `analysis_plan` before leaving this phase. Follow `references/analysis_review.md` to describe the observations that would distinguish them. For complex causal decisions, register `subquestions` and map each one to the chapters that can test it.
+3. Map each must-answer question from the kickoff brief to its chapter. Before advancing, set `p0_questions` in `sources/delivery_brief.json` to a mapping such as `{"ch01":["Q1"]}`. Follow `references/research_quality.md` for chapter P0 answers, evidence gaps and role notes. Carry its acceptance criteria into the research card. In plan mode, resolve outstanding choices at outline confirmation and apply corrections before stopping. Each chapter lists: reader question, one-line conclusion, role, dependencies, delivery format, evidence needed.
 4. Compile typed search tasks per chapter into `sources/stage3_search_tasks.yaml`: `explore` (chapter exploration) / `refute` (counter-evidence & limitations) / `pin` (must-cite primary source — trace back to the original paper introducing the method/dataset/metric, not secondhand retellings). Each task carries `task_id / focus / expected evidence`; Phase 4 registers them into chapter `search_tasks`.
 5. Plan Diagram Design only when a relationship, architecture, flow, timeline, quadrant, or competitive landscape is materially clearer than prose/table. Usually cap at two per chapter and record `fig_id`, visual type, size, detail, profile, source IDs, and supported claim IDs.
 
@@ -149,7 +151,7 @@ Read the Phase 2 source dimensions from the canonical `.claude/commands/deep-res
 
 ## Phase 5: Deterministic Assembly + Editor
 
-Read `references/report_delivery.md` and complete the cross-chapter synthesis before freezing claims.
+Read `references/report_delivery.md` and complete the cross-chapter synthesis before freezing claims. For registered analysis questions, prepare `data/analysis_review.json` and insert the corresponding marker on its own line in the synthesis. Retain unresolved alternatives when evidence cannot distinguish them. For registered subquestions, bind observations through `addresses` and record the mechanism, alternative and test in `checks`. Lead with the primary decision and retain its evidence boundaries. Keep the entire generated analysis in order.
 
 ### Step 1: Merge (generates claim ledger)
 ```bash
@@ -199,12 +201,15 @@ cd <skill_dir> && uv run python tools/qc.py --root projects/<slug> \
      --claim-ledger projects/<slug>/data/claim_ledger.json \
      --depth <depth> --strict
    ```
+
+   For portable HTML, follow `references/report_delivery.md` after strict QC. Use `uv run python tools/export_report.py projects/<slug> deliverables/<slug>/report.html` to embed local images in a separate copy.
+
 7. **Record advisory QC debt**: `uv run python tools/workflow_policy.py record-debt --root projects/<slug>`.
 8. Write `projects/<slug>/README.md`, including the core QC result and advisory debt summary.
-9. **Deliver to user**: copy all outputs to delivery folder (see Delivery section).
+9. Run `advance` and verify `workflow_status=completed` before delivery. Exit code 5 requires resolving missing, failed or stale strict QC. See `references/report_delivery.md`. Copy verified outputs to the delivery folder.
 10. Report to user: paths to MD + HTML + evidence matrix + screenshots/generated diagrams + QC results.
 
-→ Call `advance`. Must get `workflow_status=completed`.
+→ Report any outstanding advisory items and disclosed gaps.
 
 ## Delivery Path
 
@@ -212,7 +217,7 @@ Reports are delivered as a standalone folder. By default, deliver to the user's 
 
 ```
 <delivery-dir>/<报告名>/
-├── <报告名>.html          (self-contained HTML report)
+├── <报告名>.html          (portable copy from export_report.py)
 ├── <报告名>.md            (Markdown source)
 ├── README.md             (overview & chapter index)
 ├── glossary.md           (terminology)
@@ -274,7 +279,7 @@ Depth-based length is advisory. Explicit character bounds are checked against th
 
 5. **Reusing old project dirs** — each topic gets its own slug directory.
 
-6. **Reading other topics as background** — each research run starts fresh.
+6. **Treating prior conclusions as verified facts**. Reopen original material and record current evidence for each claim.
 
 7. **Researcher subagent meta.json format mismatch** — `aggregate_meta.py` expects schema v2 objects. If aggregate fails, run `tools/migrate_chapter_meta.py`.
 

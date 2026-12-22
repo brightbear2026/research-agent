@@ -28,6 +28,11 @@ import time
 from datetime import date
 from pathlib import Path
 
+if __package__:
+    from .browser_runtime import ChromiumLaunchError, launch_chromium
+else:
+    from browser_runtime import ChromiumLaunchError, launch_chromium
+
 FIGURES_COLS = [
     "fig_id", "title", "source_org", "source_doc", "url",
     "publish_date", "access_date", "page_or_location",
@@ -444,11 +449,7 @@ def run(
                 except ImportError:
                     sys.exit("✗ 未安装 playwright，请: uv add playwright && uv run playwright install chromium")
                 p = stack.enter_context(sync_playwright())
-                try:
-                    browser = p.chromium.launch(headless=True)
-                except Exception:
-                    # headless shell 未安装时兜底：改用完整 Chromium 的新 headless 模式（仍为真实 Playwright 捕获）
-                    browser = p.chromium.launch(headless=True, channel="chromium")
+                browser = launch_chromium(p)
                 stack.callback(browser.close)
                 context = browser.new_context(viewport=VIEWPORT, user_agent=UA, locale="zh-CN")
                 stack.callback(context.close)
@@ -521,10 +522,9 @@ def run(
                     "alternative_url": row.get("alternative_url", ""),
                 }
 
-    except Exception as e:
-        if "Executable doesn't appear" in str(e) or "playwright install" in str(e).lower():
-            sys.exit("✗ 未安装浏览器，请: uv run playwright install chromium\n" + str(e))
-        raise
+    except ChromiumLaunchError as exc:
+        print(f"✗ {exc}", file=sys.stderr)
+        return 1
 
     write_figures(figures_path, rows)
     print(f"\n汇总: 成功 {ok} / 失败 {fail} / 跳过 {skipped} | 索引: {figures_path}")

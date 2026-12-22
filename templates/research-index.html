@@ -1,0 +1,173 @@
+<!doctype html>
+<!-- research-agent:research-index -->
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>研究证据库 · Research Agent</title>
+<style>
+:root{--ink:#162d35;--text:#294149;--muted:#536b73;--line:#dce4e5;--sea:#006b62;--mint:#e4f3ef;--warn:#96501b;--paper:#f5f8f8}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:14px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+button,input,select{color:inherit;font:inherit}
+button,select,a{cursor:pointer}
+button,select{border:1px solid var(--line);border-radius:6px;background:#fff;padding:6px 12px}
+button:hover,select:hover{background:var(--paper);border-color:#98b5b5}
+a,.link{color:var(--sea);text-decoration:underline;text-underline-offset:3px;overflow-wrap:anywhere}
+.link{border:0;background:transparent;padding:0;text-align:left}
+:focus-visible{outline:3px solid #10938a;outline-offset:2px}
+mark{background:#ffebad;color:inherit}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}
+h1{font-size:19px;font-weight:650;white-space:nowrap}
+h2{font-size:19px;line-height:1.5}
+h3{font-size:15px}
+small,.small{font-size:12px;line-height:1.6;color:var(--muted)}
+b{font-weight:620}
+.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.between{justify-content:space-between}
+.primary{background:var(--sea);border-color:var(--sea);color:white;font-weight:560}
+.primary:hover{background:#00534d}
+.shell{max-width:1760px;margin:auto;height:100vh;height:100dvh;display:flex;flex-direction:column;background:white}
+header{padding:13px 26px;background:#132f38;color:white;flex-shrink:0}
+header .row{gap:16px}
+.brand{font-size:11px;letter-spacing:1.8px;color:#96d6cb;font-weight:600;line-height:1.2;margin-right:3px}
+header button{color:#f4ffff;background:none;border-color:#5c7a81}
+header button:hover{background:#21434b}
+header .primary{background:#bde8dd;border-color:#bde8dd;color:#0d393b}
+header .primary:hover{background:#dafaf2}
+#scope{color:#cbdbdf;font-size:13px}
+.toolbar{padding:14px 26px;border-bottom:1px solid #c9d8d9;display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;background:#fcfdfd}
+.search{flex:1 1 330px;display:flex;align-items:center;gap:10px;border:1px solid #b7cacc;padding:0 12px;border-radius:6px;background:white}
+.search:focus-within{box-shadow:0 0 0 2px #bdded9;border-color:var(--sea)}
+.search input{width:100%;height:40px;border:0;background:none;outline:0;font-size:15px;min-width:0}
+kbd{font:12px monospace;color:var(--muted);background:var(--paper);border:1px solid var(--line);padding:2px 6px;border-radius:4px}
+.toolbar select{max-width:170px;height:40px;background:#fff;text-overflow:ellipsis;padding-right:6px}
+#project{width:172px}
+.filters{gap:8px}
+#quick{font-size:13px;gap:8px 15px;width:100%;color:var(--muted)}
+#quick button{font-size:13px;text-decoration:none}
+#mode{background:var(--mint);padding:8px 26px;color:#104f49;border-bottom:1px solid var(--line)}
+#mode span{max-width:80%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{display:grid;grid-template-columns:minmax(375px,36%) minmax(0,1fr);flex:1;min-height:0}
+nav{display:flex;flex-direction:column;min-height:0;border-right:1px solid #cbd8da;background:var(--paper)}
+.tabs{display:flex;align-items:stretch;border-bottom:1px solid var(--line);gap:18px;padding:0 21px;background:white;flex-shrink:0}
+.tabs button{padding:13px 0 10px;border-radius:0;border:0;border-bottom:3px solid transparent;background:none;color:var(--muted);font-weight:520;font-size:14px;white-space:nowrap}
+.tabs button[aria-pressed="true"]{color:var(--sea);border-bottom-color:var(--sea);font-weight:650}
+.tabs small{display:inline-block;margin-left:5px;font-size:11px;color:inherit}
+#results{min-height:0;overflow:auto;overscroll-behavior:contain}
+#summary{padding:9px 21px;font-size:12px;color:var(--muted);border-bottom:1px solid var(--line)}
+#summary select{padding:1px 3px;background:transparent;border:0}
+.hit{display:block;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:#fff;padding:15px 21px;width:100%}
+.hit:hover{background:#eef5f5}
+.hit[aria-current=true]{background:var(--mint);box-shadow:inset 4px 0 var(--sea)}
+.hit .topic,.hit .heading,.hit .snippet{display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.topic{flex:1;min-width:0;-webkit-line-clamp:1;font-size:12px;color:var(--muted)}
+.hit .heading{font-weight:640;-webkit-line-clamp:1;margin:6px 0 3px;font-size:15px}
+.hit .snippet{-webkit-line-clamp:2;font-size:13px;color:var(--text);line-height:1.65;margin-bottom:8px}
+.hit .row:last-child{gap:5px 12px}
+.warn{color:var(--warn)}
+.ok{color:var(--sea)}
+.empty{padding:36px 24px;color:var(--muted);line-height:1.9}
+.empty button{margin-top:15px}
+#more{width:100%;border:0;border-radius:0;padding:12px;background:#eaf0f1;color:var(--sea)}
+article{overflow:auto;min-width:0;overscroll-behavior:contain;scrollbar-gutter:stable;overflow-wrap:anywhere}
+article>div{max-width:1030px;margin:auto;padding:23px clamp(25px,3.3vw,62px) 44px}
+#back{display:none}
+.meta{font-size:12px;color:var(--muted)}
+.meta span+span{border-left:1px solid #cedadb;padding-left:10px}
+#detail h2{margin:18px 0 7px;font-size:15px;color:var(--sea);font-weight:600}
+.statement{font-size:clamp(18px,1.47vw,23px);font-weight:620;line-height:1.65;letter-spacing:.1px;text-wrap:pretty}
+.statement.long{font-size:16px;font-weight:500;line-height:1.85}
+.reportline{color:var(--muted);font-size:13px;margin:10px 0 16px}
+.bounds{background:#f3f7f7;padding:14px 17px;border-radius:5px;font-size:14px;line-height:1.75;color:var(--text)}
+.bounds p+p{margin-top:9px}
+.bounds b{color:#1c4c51;margin-right:11px}
+.notice{margin:10px 0;color:#844419;background:#fff4e7;padding:10px 14px;font-size:13px;border-radius:4px}
+.evidence-head{margin:24px 0 6px}
+#detail .tabs{padding:0;gap:24px}
+#detail .tabs button[data-side=oppose][aria-pressed=true]{color:var(--warn);border-bottom-color:var(--warn)}
+details{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:560;line-height:1.7;padding:15px 0}
+summary::marker{color:var(--sea)}
+summary small{font-weight:400;margin-right:10px}
+.evidence{padding:0 0 18px 18px;color:var(--text)}
+.evidence>p{margin:6px 0}
+.value{font-size:15px;color:#114e4a}
+.label{display:inline-block;margin-right:9px;color:var(--muted);font-size:12px}
+.source{margin:12px 0 0;border-left:2px solid #a8c9c4;padding:2px 0 2px 14px}
+.source h3{font-size:13px;line-height:1.65;margin:4px 0;font-weight:500}
+.source small{display:block}
+.source .link{margin-top:5px;font-size:12px}
+blockquote{font:14px/1.65 Georgia,"PingFang SC",serif;margin:6px 0 3px;color:#365158}
+dialog{border:1px solid var(--line);border-radius:10px;color:var(--ink);width:min(850px,94vw);padding:0;max-height:87dvh;box-shadow:0 16px 60px #10272e30}
+dialog::backdrop{background:#0b243264}
+dialog>div{padding:18px 23px}
+dialog .dhead{position:sticky;top:0;border-bottom:1px solid var(--line);background:white}
+dialog .dfoot{position:sticky;bottom:0;background:white;border-top:1px solid var(--line)}
+.catalog{border-top:1px solid var(--line);padding:13px 0}
+.catalog p{margin:5px 0}
+.catalog .link{font-size:15px;font-weight:560}
+.info{margin-bottom:15px;line-height:1.75}
+@media(min-width:1600px){.hit{padding:18px 25px}.hit .snippet{font-size:14px}.tabs{gap:25px}}
+@media(max-width:1130px){.tabs{gap:14px;padding:0 16px}.tabs button{font-size:13px}.toolbar{padding:12px 18px;gap:9px}.toolbar select{max-width:145px}.search{flex-basis:260px}#scope{display:none}.hit{padding:13px 16px}}
+@media(max-width:820px){
+  main{display:block;min-height:0}nav,article{height:100%;border:0}
+  .shell.reading .toolbar,.shell.reading nav,.shell.reading #mode,article{display:none}
+  .shell.reading article{display:block}#back{display:inline-block;margin-bottom:15px}
+  header{padding:10px 15px}header .row{gap:8px}header .brand{display:none}header h1{font-size:17px}
+  header button{padding:5px 10px;font-size:13px}.toolbar{padding:10px 14px}.search{flex-basis:100%}
+  .filters{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) auto;width:100%}
+  .filters select,#project{width:100%;max-width:none;min-width:0;font-size:12px;padding-left:4px;height:36px}
+  #quick{gap:5px 10px}#quick span{display:none}#quick button{font-size:12px}
+  .tabs{justify-content:space-between;gap:4px}.tabs small{margin-left:3px}
+  #summary{padding:7px 16px}#detail .tabs{justify-content:start;gap:15px;flex-wrap:wrap}
+  article>div{padding:14px 18px 50px}.evidence{padding-left:0}.meta{gap:5px}
+  .meta span+span{border:0;padding:0}#detail h2{margin-top:12px}.statement{font-size:17px}
+  .search input{font-size:16px}#mode{padding:8px 14px}.toolbar kbd{display:none}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="row between">
+  <div class="row"><span class="brand">RESEARCH<br>AGENT</span><h1>研究证据库</h1><span id="scope"></span></div>
+  <div class="row"><button id="catalog">报告目录</button><button id="basket" class="primary">我的简报 <span id="picked">0</span></button></div>
+</header>
+<section class="toolbar" aria-label="检索条件">
+  <label class="search"><input type="search" autocomplete="off" id="query" aria-label="检索判断、证据、正文或机构" placeholder="搜索判断、证据、正文或机构，空格分词"><kbd>/</kbd></label>
+  <div class="row filters">
+    <select id="project" aria-label="报告范围"><option value="">全部报告</option></select>
+    <select id="quality" aria-label="质检与版本">
+      <option value="current">隐藏被替代版</option><option value="pass">仅质检通过</option>
+      <option value="fail">质检未通过</option><option value="unknown">无质检记录</option>
+      <option value="old">被替代版</option><option value="all">所有版本</option>
+    </select>
+    <select id="proof" aria-label="证据条件">
+      <option value="">全部证据</option><option value="strong">多源支持且含 A/B</option>
+      <option value="counter">含反方材料</option><option value="both">多源且有反方</option>
+      <option value="check">关联待核对</option><option value="none">缺少支持来源</option>
+    </select>
+    <button class="link" id="reset">重置</button>
+  </div>
+  <div id="quick" class="row"><span>试试这些关键词</span></div>
+</section>
+<div class="row between" id="mode" hidden><span></span><button class="link">退出同源检索</button></div>
+<main>
+  <nav aria-label="检索结果">
+    <div class="tabs" id="kinds"></div>
+    <div class="row between" id="summary"><span role="status"></span><select id="sort" aria-label="排序方式"><option value="auto">综合排序</option><option value="date">按资料截止日</option><option value="groups">按独立支持来源数</option></select></div>
+    <div id="results"></div>
+  </nav>
+  <article aria-label="判断与证据详情" tabindex="-1"><div><button id="back" class="link">返回检索结果</button><div id="detail"></div></div></article>
+</main>
+</div>
+<dialog aria-labelledby="dtitle"><div class="dhead row between"><h2 id="dtitle"></h2><button id="close">关闭</button></div><div id="content"></div><div class="dfoot row between" hidden></div></dialog>
+<noscript>请在允许 JavaScript 的浏览器中打开此本地文件。</noscript>
+<script id="data" type="application/json">/* INDEX_DATA */</script>
+<script>
+/* INDEX_APP */
+</script>
+</body>
+</html>
