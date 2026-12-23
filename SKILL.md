@@ -1,6 +1,6 @@
 ---
 name: deep-research
-description: "Use when user requests systematic deep research on a topic. Six-phase pipeline (survey → evidence → outline → chapter research → assembly+editing → delivery) producing Markdown+HTML dual-format reports with evidence matrices. Enforces no-fabrication red lines, source tiering, claim-ledger audits, workflow modes, and real screenshots. Ported from Claude Code research-agent v2."
+description: "Use when user requests systematic deep research on a topic. Six-phase pipeline (kickoff → survey → outline → chapter research → assembly and editing → delivery) producing Markdown+HTML dual-format reports with evidence matrices. Enforces no-fabrication red lines, source tiering, claim-ledger audits, workflow modes, and real screenshots. Hermes entry point for research-agent."
 version: 3.2.0
 author: Hermes Agent (ported from brightbear2026/research-agent)
 license: MIT
@@ -11,12 +11,12 @@ metadata:
     related_skills: []
 ---
 
-# Deep Research Agent v2 (Hermes Port)
+# Research Agent for Hermes
 
 > **Platform note**: This `SKILL.md` is a Hermes-platform port of the research-agent project.
-> The canonical Claude Code + Codex entry points are `.claude/commands/deep-research.md` and `.claude/skills/deep-research/SKILL.md`.
+> Claude Code uses `.claude/commands/deep-research.md`. Codex uses `.codex/skills/deep-research-work/SKILL.md` or `.agents/skills/deep-research/SKILL.md`.
 > This file adapts the workflow for Hermes-specific tooling (`delegate_task`, `hermes chat -t file`, `clarify`).
-> If this port diverges from the canonical workflow, the canonical files take precedence.
+> For shared workflow rules, follow `CLAUDE.md`, `.claude/commands/deep-research.md` and `references/report_delivery.md`. See [release notes](CHANGELOG.md) for changes in 3.2.0.
 
 Six-phase deep research pipeline that produces Markdown + HTML dual-format reports with evidence matrices, claim-ledger audits, and workflow state machine. Domain: tech/industry. Enforces strict no-fabrication red lines, source tiering (A/B/C/D), cross-verification, claim-ledger drift detection, and real Playwright screenshots.
 
@@ -35,7 +35,7 @@ Don't use for: quick factual lookups, single-question answers, or research that 
 This skill's tools require `uv`. Before first use, verify:
 
 ```bash
-cd <skill_dir> && uv sync && uv run playwright install chromium
+cd <skill_dir> && uv sync --locked && uv run playwright install chromium
 ```
 
 Check environment with:
@@ -155,7 +155,7 @@ Read `references/report_delivery.md` and complete the cross-chapter synthesis be
 
 ### Step 1: Merge (generates claim ledger)
 ```bash
-cd <skill_dir> && uv run python tools/merge.py projects/<slug> --require-meta --require-synthesis --title "报告标题"
+cd <skill_dir> && uv run python tools/merge.py projects/<slug> --require-meta --require-synthesis --depth <depth> --title "报告标题"
 ```
 This deduplicates source tags, assigns global `[n]` citations, generates `data/citations.csv`, `data/chapter_meta.json`, `data/claim_ledger.json`, and `report/_assembled_report.md`.
 
@@ -285,13 +285,13 @@ Depth-based length is advisory. Explicit character bounds are checked against th
 
 8. **Researcher subagent timeout** — split large chapters or self-complete when Phase 2 data is sufficient.
 
-9. **Playwright chromium version mismatch** — run `check_env.py` before starting. If it fails, run `uv run playwright install chromium`.
+9. **Chromium startup** — run `uv run python tools/check_env.py` before starting. Install missing builds with `uv run playwright install chromium`. For permission failures, see the [troubleshooting guide](docs/guide.md#安装与排障).
 
 10. **Workflow state machine** — always call `workflow_policy.py advance` after each phase. Use `register-chapters` in Phase 4. Exit code 3 = needs_confirmation; return `stop` = must halt.
 
 11. **Claim-ledger drift** — after editing, QC `--claim-ledger` blocks delivery if editor introduced new facts.
 
-12. **Depth not propagated** (v2.1 fixed) — ensure the `depth` parameter from user input is correctly reflected in frontmatter and QC. If merge.py outputs depth as "标准" when user specified "深度", manually fix frontmatter before rendering.
+12. **Depth mismatch** — use the same `--depth` value for assembly and QC. If the assembled report has the wrong depth, correct the merge command and repeat the downstream checks.
 
 13. **Never bypass strict QC** — if Markdown tables or Mermaid blocks trigger readability errors, fix the detector or report structure and rerun `qc.py --strict`. A non-strict pass is diagnostic only and is never the final delivery gate.
 
