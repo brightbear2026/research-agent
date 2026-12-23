@@ -98,6 +98,7 @@ Skill 接收 `depth=快速|标准|深度`（默认「标准」）：
 ## 运行工具（统一前缀 `uv run python tools/xxx.py`）
 - `scaffold.py <项目名>`：建交付目录树 + 空索引。
 - `workflow_policy.py`：统一三模式、六阶段、逐章进度、有限重试与断点续跑。
+- `merge.py <项目名> --require-meta --require-synthesis --depth <档位> --title "<标题>"`：所有入口都要显式传入启动时选定的快速、标准或深度档位。组装后核对稿首的 `depth`，编辑后检查和严格终检沿用同一档位。
 - `aggregate_meta.py`：校验 schema v2、证据引用关系与数据限定字段，备份后原子聚合。
 - `claim_ledger.py`：冻结编辑前事实锚点并审计数字、日期、实体、因果、确定性和限制条件漂移。
 - `screenshot.py <manifest.csv>`：真实截图（`full`/`viewport`/`element` 区块/`pdf` 指定页）+ 写 `figures.csv`。
