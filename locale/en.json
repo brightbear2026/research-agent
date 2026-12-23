@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Deep research agent",
+    "description": "Registers the deep-research skill, an evidence-driven research workflow: clarify the question, survey sources, build an argument map and outline, research each chapter with citations and a claim ledger, then assemble and quality-check a Markdown + HTML report with charts, screenshots and evidence matrices. Ask for a systematic industry, company, technology or policy study and the skill copies the bundled research-agent toolchain into .research-agent/ in the current workspace, then runs its six-phase process there. Requires uv, Python 3.13+ and Playwright Chromium; web search and first-time component installs need network access. Adds one skill only — no tools, commands or panels; disable the bundle to remove it.",
+    "detail": "docs/DETAIL.md"
+  }
+}
