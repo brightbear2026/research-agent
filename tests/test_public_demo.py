@@ -42,7 +42,7 @@ def capture_demo(folder: Path):
             expect(page.locator("#viewer")).to_be_visible()
             expect(page.locator("#content")).to_contain_text("人工工时对照表")
             expect(page.locator("#content a").first).to_have_attribute(
-                "href", "https://github.com/brightbear2026/research-agent/blob/main/examples/helpdesk/data/hours.csv")
+                "href", "https://github.com/brightbear2026/research-agent/blob/44b0cbd8f1a82a704bc5f8efafff766761be2128/examples/helpdesk/data/hours.csv")
             expect(page.locator("#content a").first).to_have_text("查看原文 · github.com")
             box = page.locator("#viewer").bounding_box()
             page.screenshot(path=folder / "citation.png", animations="disabled",

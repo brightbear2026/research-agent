@@ -2,7 +2,7 @@
 
 **把一个研究问题做成一份能追到原文、经得起追问的报告。**
 
-[English](README.en.md) · [在线读样稿](examples/helpdesk/report/research_report.md) · [下载 HTML 样稿](https://github.com/brightbear2026/research-agent/raw/refs/heads/main/examples/helpdesk/report/research_report.html) · [快速开始](#快速开始) · [使用指南](docs/guide.md) · [更新记录](CHANGELOG.md)
+[English](README.en.md) · [在线读样稿](examples/helpdesk/report/research_report.md) · [下载 HTML 样稿](examples/helpdesk/report/research_report.html?raw=true) · [快速开始](#快速开始) · [使用指南](docs/guide.md) · [更新记录](CHANGELOG.md)
 
 [![CI](https://github.com/brightbear2026/research-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/brightbear2026/research-agent/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-286252)](LICENSE)
@@ -17,7 +17,7 @@
 
 [![模拟案例的报告首页，显示决策问题、排班判断，以及自动关单率、重开率、人工工时降幅的三种统计口径](docs/images/report.png)](examples/helpdesk/report/research_report.md)
 
-**用半分钟验证这个判断。** 下载 [HTML 文件](https://github.com/brightbear2026/research-agent/raw/refs/heads/main/examples/helpdesk/report/research_report.html)，在浏览器里打开，点击「10%」这一行的上标 `2`。你会看到工时表的出处。按 `Esc` 回到正文，再从目录跳到第二章，核对 100 人时是怎样变成 90 人时的。
+**用半分钟验证这个判断。** 下载 [HTML 文件](examples/helpdesk/report/research_report.html?raw=true)，在浏览器里打开，点击「10%」这一行的上标 `2`。你会看到工时表的出处。按 `Esc` 回到正文，再从目录跳到第二章，核对 100 人时是怎样变成 90 人时的。
 
 [![点击正文上标后，同页显示人工工时对照表的来源和链接](docs/images/citation.png)](examples/helpdesk/data/hours.csv)
 

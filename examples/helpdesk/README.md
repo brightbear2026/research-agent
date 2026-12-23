@@ -1,6 +1,6 @@
 # AI 客服试点复盘
 
-[阅读 Markdown](report/research_report.md) · [下载交互版 HTML](https://github.com/brightbear2026/research-agent/raw/refs/heads/main/examples/helpdesk/report/research_report.html) · [检查证据矩阵](evidence/evidence_matrix.csv)
+[阅读 Markdown](report/research_report.md) · [下载交互版 HTML](report/research_report.html?raw=true) · [检查证据矩阵](evidence/evidence_matrix.csv)
 
 这是一个小型读者演示，全部数字由模拟数据构成。没有真实客户、产品实测或外部调查。示例只展示数字口径、证据边界和阅读方式，未执行完整的六阶段联网研究与严格验收。
 
@@ -27,4 +27,4 @@ uv run python tools/render_html.py examples/helpdesk/report/research_report.md
 uv run python -m tests.test_public_demo --out deliverables/demo-images
 ```
 
-[引用登记表](data/citations.csv)连接上标和数据表。渲染使用[通用报告模板](../../templates/report.html.j2)。不同系统的字体与换行可能有细微差异。
+[引用登记表](data/citations.csv)连接上标和数据表。HTML 的原文链接固定到生成样稿时的数据版本，便于日后复算。渲染使用[通用报告模板](../../templates/report.html.j2)。不同系统的字体与换行可能有细微差异。
