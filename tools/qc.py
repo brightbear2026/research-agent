@@ -15,6 +15,7 @@ import csv
 import json
 import re
 import statistics
+import tempfile
 import sys
 from dataclasses import dataclass
 from datetime import datetime
@@ -25,15 +26,21 @@ from urllib.parse import unquote, urlparse
 from markdown_it import MarkdownIt
 
 try:
-    from tools.claim_ledger import audit_text
+    from tools import analysis_review
+    from tools.claim_ledger import audit_baseline, audit_text
+    from tools.delivery import fingerprint, html_errors
+    from tools.render_html import split_frontmatter
     from tools.source_identity import independent_source_groups
     from tools.aggregate_meta import validate_chapters
-    from tools.research_quality import build_quality_scorecard
+    from tools.research_quality import build_quality_scorecard, decision_errors, support_ids
 except ModuleNotFoundError:  # 兼容直接执行 python tools/qc.py
-    from claim_ledger import audit_text
+    import analysis_review
+    from claim_ledger import audit_baseline, audit_text
+    from delivery import fingerprint, html_errors
+    from render_html import split_frontmatter
     from source_identity import independent_source_groups
     from aggregate_meta import validate_chapters
-    from research_quality import build_quality_scorecard
+    from research_quality import build_quality_scorecard, decision_errors, support_ids
 
 SEARCH_HOSTS = {"google.com", "www.google.com", "bing.com", "www.bing.com",
                 "baidu.com", "www.baidu.com", "duckduckgo.com", "www.duckduckgo.com"}
@@ -338,7 +345,9 @@ def check_research_completeness(report: Report, root: Path, depth: str, strict: 
     brief: dict = {}
     if brief_path.is_file():
         try:
-            brief = json.loads(brief_path.read_text(encoding="utf-8")) or {}
+            brief = json.loads(brief_path.read_text(encoding="utf-8"))
+            if not isinstance(brief, dict):
+                brief = {}
         except ValueError:
             brief = {}
     if "简报" not in str(brief.get("format", "")) and not real_shots:
@@ -432,18 +441,17 @@ def check_evidence_independence(report: Report, root: Path, depth: str, strict: 
             ])
 
         conclusion = chapter.get("chapter_conclusion") or {}
-        conclusion_groups = groups_for(conclusion.get("supporting_evidence_ids", []))
+        conclusion_groups = groups_for(support_ids(conclusion))
         checked += 1
         if len(conclusion_groups) < minimum:
             failures.append(f"{chapter_id}:{conclusion.get('claim_id', '?')}={len(conclusion_groups)}/{minimum}")
-        conclusion_sources = source_ids_for(conclusion.get("supporting_evidence_ids", []))
+        conclusion_sources = source_ids_for(support_ids(conclusion))
         if not any(sources[sid].get("tier") in {"A", "B"} for sid in conclusion_sources if sid in sources):
             weak_tier_failures.append(f"{chapter_id}:{conclusion.get('claim_id', '?')}")
 
         for claim in chapter.get("claims", []):
             if not isinstance(claim, dict):
                 continue
-            linked = [evidence.get(str(eid), {}) for eid in claim.get("supporting_evidence_ids", [])]
             # 一级数值类结论的文档口径（CLAUDE.md）：市场规模/收入/用户/份额/融资/排名。
             # 仅当声明断言这六类指标时强制双独立来源；论文/基准自测数值（如 77%/84%）
             # 与协议版本号等不属该口径。「用户」须带数量语义（用户数/规模/活跃），
@@ -463,12 +471,12 @@ def check_evidence_independence(report: Report, root: Path, depth: str, strict: 
             if not is_numeric and not is_p0:
                 continue
             groups = groups_for(
-                claim.get("supporting_evidence_ids", []),
+                support_ids(claim),
             )
             if is_numeric and len(groups) < 2:
                 numeric_failures.append(f"{chapter_id}:{claim.get('claim_id', '?')}={len(groups)}/2")
             claim_sources = source_ids_for(
-                claim.get("supporting_evidence_ids", []),
+                support_ids(claim),
             )
             if not any(sources[sid].get("tier") in {"A", "B"} for sid in claim_sources if sid in sources):
                 if is_p0:
@@ -913,7 +921,7 @@ def delivery_body(md_text: str) -> str:
     return re.sub(r"(?ms)^#{1,3} +目录[ \t]*\n.*?(?=^#|\Z)", "", text)
 
 
-def delivery_chars(body: str) -> int:
+def delivery_text(body: str) -> str:
     """统计段落、列表、表格中的可见文本字符，不计引用号、标题或代码块。"""
     parts = []
     heading = False
@@ -925,7 +933,11 @@ def delivery_chars(body: str) -> int:
         elif token.type == "inline" and not heading:
             parts.extend(child.content for child in token.children or ()
                          if child.type in {"text", "code_inline"})
-    return len(re.sub(r"\[\d{1,4}\]|\s+", "", "".join(parts)))
+    return re.sub(r"\[\d{1,4}\]|\s+", "", "".join(parts))
+
+
+def delivery_chars(body: str) -> int:
+    return len(delivery_text(body))
 
 
 def check_delivery_length(report: Report, body: str, brief_path: Path, strict: bool) -> None:
@@ -1110,19 +1122,26 @@ def check_claim_ledger(
     md_text: str,
     ledger_path: Path | None,
     strict: bool,
-) -> None:
+    baseline_path: Path | None = None,
+) -> int | None:
     if ledger_path is None:
         add_issue(report, "未提供声明账本，无法检查数字、日期、实体和确定性漂移", strict)
-        return
+        return None
     if not ledger_path.exists():
         add_issue(report, f"找不到声明账本：{ledger_path}", strict)
-        return
+        return None
     try:
         ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
+        if not isinstance(ledger, dict):
+            raise ValueError("声明账本须为对象")
+        if baseline_path is not None:
+            ledger = audit_baseline(ledger, baseline_path.read_text(encoding="utf-8"))
+        elif ledger.get("ledger_version") == 1:
+            add_issue(report, "旧声明账本须配套组装稿", strict)
         result = audit_text(md_text, ledger)
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         report.errors.append(f"无法读取声明账本：{exc}")
-        return
+        return None
     report.errors.extend(result["errors"])
     for warning in result["warnings"]:
         if "限制/不确定性" in warning:
@@ -1132,6 +1151,7 @@ def check_claim_ledger(
     blocking_warning = strict and any("限制/不确定性" in item for item in result["warnings"])
     if not result["errors"] and not blocking_warning:
         report.ok.append("事实漂移审计：数字、日期、实体、确定性和限制条件未越界")
+    return ledger.get("ledger_version")
 
 
 def _categorize_warning(msg: str) -> str:
@@ -1153,12 +1173,9 @@ def _categorize_warning(msg: str) -> str:
     return "other"
 
 
-def _write_qc_debt(root: Path, rep: Report, exit_code: int) -> None:
-    """把 advisory 项（warnings）与核心错误摘要写为 data/qc_debt.json，供交付交接。
-
-    死链/时效/数值来源/链接警告等非阻断项落 debt 清单异步收尾；核心错误（errors）才是
-    阻断交付的闸门。写入失败不影响退出码（debt 本身是 advisory）。
-    """
+def _write_qc_debt(root: Path, rep: Report, exit_code: int, *, strict: bool = False,
+                   delivery_digest: str | None = None, depth: str = "") -> None:
+    """原子写入当次结果。只有完整严格检查通过的规范交付文件才签发摘要。"""
     by_category: dict[str, int] = {}
     debt: list[dict] = []
     for msg in rep.warnings:
@@ -1168,6 +1185,10 @@ def _write_qc_debt(root: Path, rep: Report, exit_code: int) -> None:
     manifest = {
         "generated_at": datetime.now().isoformat(timespec="seconds"),
         "exit_code": exit_code,
+        "strict": strict,
+        "depth": depth,
+        "delivery_digest": delivery_digest,
+        "errors": rep.errors,
         "core_passed": exit_code == 0,
         "summary": {
             "errors": len(rep.errors),
@@ -1178,10 +1199,14 @@ def _write_qc_debt(root: Path, rep: Report, exit_code: int) -> None:
     }
     out = root / "data" / "qc_debt.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    with tempfile.TemporaryDirectory(dir=out.parent) as work:
+        temp = Path(work) / out.name
+        temp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        temp.replace(out)
 
 
-def check_research_quality(report: Report, root: Path, strict: bool) -> bool:
+def check_research_quality(report: Report, root: Path, strict: bool, md_text: str | None = None,
+                           *, require_plan: bool = False) -> bool:
     """终检重新校验元数据，避免绕过聚合器；每次覆盖诊断，防止陈旧成功结果。"""
     output = root / "data" / "quality_scorecard.json"
     try:
@@ -1196,7 +1221,47 @@ def check_research_quality(report: Report, root: Path, strict: bool) -> bool:
         scorecard = {"schema_version": 1, "status": "invalid_metadata", "errors": errors}
     else:
         scorecard = build_quality_scorecard(chapters)
-        scorecard["status"] = "evaluated"
+        brief_path = root / "sources/delivery_brief.json"
+        try:
+            brief = json.loads(brief_path.read_text(encoding="utf-8")) if brief_path.is_file() else {}
+            if not isinstance(brief, dict):
+                raise ValueError("交付约定须为对象")
+            if require_plan:
+                brief.setdefault("p0_questions", {})
+            if md_text is None:
+                md_path = root / "report/research_report.md"
+                md_text = md_path.read_text(encoding="utf-8") if md_path.is_file() else ""
+            state_path = root / ".research-workflow.json"
+            state = json.loads(state_path.read_text(encoding="utf-8")) if state_path.is_file() else {}
+            if not isinstance(state, dict):
+                raise ValueError("工作流状态须为对象")
+            issues = decision_errors(chapters, brief, delivery_text(delivery_body(md_text)),
+                                     state.get("outline_p0_questions"))
+        except (OSError, ValueError) as exc:
+            issues = [f"无法检查交付约定：{exc}"]
+        else:
+            try:
+                entries = analysis_review.load(root, brief, chapters, load_csv(root / "data/citations.csv"),
+                                               outline=state.get("outline_analysis_plan"))
+                ledger_path = root / "data/claim_ledger.json"
+                ledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.is_file() else {}
+                frozen = ledger.get("analysis_digest") if isinstance(ledger, dict) else None
+                if frozen or entries:
+                    if not frozen or not entries or analysis_review.digest(entries) != frozen:
+                        issues.append("跨章分析与组装稿登记不一致，请重新核实并组装")
+                    summary = CHAPTER_HEADING_RE.split(delivery_body(md_text), maxsplit=1)[0]
+                    issues.extend(analysis_review.verify_visible(entries, summary))
+                    scorecard["analysis"] = entries
+            except (OSError, ValueError) as exc:
+                issues.append(f"跨章分析：{exc}")
+        scorecard["p0_questions"] = [
+            {"chapter_id": ch["chapter_id"], **q}
+            for ch in chapters for q in ch.get("research_questions", []) if q.get("priority") == "P0"
+        ]
+        scorecard["decision_errors"] = issues
+        scorecard["status"] = "decision_incomplete" if issues else "evaluated"
+        for issue in issues:
+            add_issue(report, "研究交付：" + issue, strict)
         scorecard["metadata_warnings"] = validation.warnings
         for warning in validation.warnings:
             report.warnings.append("研究质量诊断：" + warning)
@@ -1224,10 +1289,42 @@ def run(
     claim_ledger: Path | None = None,
 ) -> int:
     rep = Report()
-    if not report_md.exists():
-        rep.errors.append(f"找不到报告: {report_md}")
+    canonical = root / "report/research_report.md"
+    baseline = root / "report/_assembled_report.md"
+    ledger = root / "data/claim_ledger.json"
+    citation_baseline = citation_baseline or (baseline if strict or baseline.is_file() else None)
+    claim_ledger = claim_ledger or ledger
+    eligible = (strict and not skip_readability and report_md.resolve() == canonical.resolve()
+                and citation_baseline.resolve() == baseline.resolve() and claim_ledger.resolve() == ledger.resolve())
+    # Invalidate the previous result even if a later check is interrupted.
+    try:
+        (root / "data/qc_debt.json").unlink(missing_ok=True)
+    except OSError as exc:
+        rep.errors.append(f"无法清除旧质检结果：{exc}")
         return rep.emit()
-    md_text = report_md.read_text(encoding="utf-8")
+    before = None
+    if eligible:
+        try:
+            before = fingerprint(root)
+        except (OSError, ValueError) as exc:
+            rep.errors.append(f"无法核对交付文件：{exc}")
+    try:
+        md_text = report_md.read_text(encoding="utf-8")
+    except (OSError, ValueError) as exc:
+        rep.errors.append(f"无法读取报告 {report_md}：{exc}")
+        try:
+            _write_qc_debt(root, rep, 1, strict=strict, depth=depth)
+        except OSError as exc:
+            rep.errors.append(f"无法记录质检结果：{exc}")
+        return rep.emit()
+    if strict:
+        declared = split_frontmatter(md_text)[0].get("depth")
+        if declared and declared != depth:
+            rep.errors.append(f"质检深度 {depth} 与报告声明 {declared} 不一致")
+        if citation_baseline.is_file():
+            original = split_frontmatter(citation_baseline.read_text(encoding="utf-8"))[0].get("depth")
+            if original and original != depth:
+                rep.errors.append(f"质检深度 {depth} 与组装稿声明 {original} 不一致")
 
     citations = load_csv(root / "data" / "citations.csv")
     figures = load_csv(root / "data" / "figures.csv")
@@ -1239,12 +1336,14 @@ def run(
     check_fact_citation_locality(rep, md_text, strict)
     check_numeric_claim_sourcing(rep, md_text, citations, strict)
     check_prohibited_content(rep, md_text, strict)
-    if check_research_quality(rep, root, strict):
+    version = check_claim_ledger(rep, md_text, claim_ledger, strict, citation_baseline)
+    valid_metadata = check_research_quality(rep, root, strict, md_text, require_plan=strict and version == 2)
+    if valid_metadata:
         check_evidence_independence(rep, root, depth, strict)
-    check_research_completeness(rep, root, depth, strict)
+        check_research_completeness(rep, root, depth, strict)
     meta_path = root / "data" / "chapter_meta.json"
     chapters: list[dict] = []
-    if meta_path.is_file():
+    if valid_metadata and meta_path.is_file():
         try:
             loaded = json.loads(meta_path.read_text(encoding="utf-8"))
             chapters = loaded if isinstance(loaded, list) else []
@@ -1259,25 +1358,32 @@ def run(
     else:
         rep.ok.append("可读性检查：已跳过 (--skip-readability)")
     check_editor_baseline(rep, md_text, citation_baseline)
-    check_claim_ledger(rep, md_text, claim_ledger, strict)
     if not skip_links:
         check_links(rep, citations, figures)
     else:
         rep.ok.append("链接检查：已跳过 (--skip-links)")
 
-    # HTML 基本可用
-    html = report_md.with_suffix(".html")
-    if html.exists() and html.stat().st_size > 0:
-        rep.ok.append(f"HTML 已生成: {html.name}")
-    else:
-        add_issue(rep, f"HTML 未生成或为空: {html.name}（运行 render_html.py）", strict)
-    exit_code = rep.emit()
-    # 两段式交付：advisory 项写 qc_debt.json 供异步收尾，核心错误才阻断（exit_code 已定）。
+    problems = html_errors(report_md, root)
+    for problem in problems:
+        add_issue(rep, problem, strict)
+    if not problems:
+        rep.ok.append("HTML 正文、参考文献、页内跳转与本地插图通过静态检查")
+    digest = None
+    if eligible and not rep.errors:
+        try:
+            if before != fingerprint(root):
+                rep.errors.append("质检期间交付文件发生变化，请重新检查")
+            else:
+                digest = before
+        except (OSError, ValueError) as exc:
+            rep.errors.append(f"无法复核交付文件：{exc}")
+    elif strict and not eligible:
+        rep.warnings.append("检查使用非正式文件或跳过了可读性，不能据此完成交付")
     try:
-        _write_qc_debt(root, rep, exit_code)
-    except OSError:
-        pass
-    return exit_code
+        _write_qc_debt(root, rep, int(bool(rep.errors)), strict=strict, delivery_digest=digest, depth=depth)
+    except OSError as exc:
+        add_issue(rep, f"无法记录质检结果：{exc}", strict)
+    return rep.emit()
 
 
 def main() -> None:

@@ -1,0 +1,323 @@
+"""Compare competing explanations against traceable observations before editing.
+
+The author supplies explanations and assessments. This module checks their
+structure, source linkage and visibility. It never ranks hypotheses by votes.
+"""
+from __future__ import annotations
+
+from collections import Counter
+import hashlib
+import json
+from pathlib import Path
+import re
+
+from markdown_it import MarkdownIt
+
+if __package__:
+    from .source_identity import canonical_url_key, independent_source_groups
+else:
+    from source_identity import canonical_url_key, independent_source_groups
+
+REVIEW_PATH = "data/analysis_review.json"
+MARKER = re.compile(r"(?m)^[ \t]*<!--\s*analysis:(D[1-9]\d*)\s*-->[ \t]*$")
+EFFECTS = {"+": "支持", "-": "不符", "?": "无法区分"}
+
+
+def _plain(obj: dict, field: str, context: str) -> str:
+    value = obj.get(field) if isinstance(obj, dict) else None
+    if (not isinstance(value, str) or not value.strip()
+            or re.search(r"[\r\n|<>\[\]\x60]", value) or value.strip() in {"待填", "待补充", "TODO", "…", "..."}):
+        raise ValueError(f"{context}.{field} 需要单行纯文本，请勿手填引用或标记")
+    return value.strip()
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"\s+", "", text)
+
+
+def validate_plan(plan: dict) -> None:
+    if not isinstance(plan, dict) or not plan:
+        raise ValueError("请在 analysis_plan 中登记至少一个需要比较不同解释的问题")
+    for did, problem in plan.items():
+        if not re.fullmatch(r"D[1-9]\d*", did):
+            raise ValueError(f"无效的分析问题 ID {did}")
+        _plain(problem, "question", did)
+        if "subquestions" in problem:
+            parts = problem["subquestions"]
+            if not isinstance(parts, dict) or len(parts) < 2:
+                raise ValueError(f"{did} 需拆成至少两个可分别验证的子问题")
+            seen = {_norm(problem["question"]).rstrip("。！？.!?")}
+            for key in parts:
+                if not re.fullmatch(r"Q[1-9]\d*", key):
+                    raise ValueError(f"{did} 无效的子问题 ID {key}")
+                name = _norm(_plain(parts, key, did)).rstrip("。！？.!?")
+                if not name or name in seen:
+                    raise ValueError(f"{did}/{key} 子问题重复或为空")
+                seen.add(name)
+        options = problem.get("hypotheses")
+        if not isinstance(options, dict) or len(options) < 2:
+            raise ValueError(f"{did} 需要至少两种竞争性解释")
+        distinct = {"claim": set(), "prediction": set()}
+        for hid, hypothesis in options.items():
+            if not re.fullmatch(r"H[1-9]\d*", hid):
+                raise ValueError(f"{did} 无效的假设 ID {hid}")
+            for field, seen in distinct.items():
+                value = _norm(_plain(hypothesis, field, f"{did}/{hid}")).rstrip("。！？.!?")
+                if not value or value in seen:
+                    raise ValueError(f"{did}/{hid} 的 {field} 与其他假设重复或为空")
+                seen.add(value)
+
+
+def _unique(items: list, key: str, target: str, context: str) -> dict:
+    if not isinstance(items, list):
+        raise ValueError(f"{context} 的 {key} 所在集合必须为数组")
+    matches = [row for row in items if isinstance(row, dict) and row.get(key) == target]
+    if len(matches) != 1:
+        raise ValueError(f"{context} 需要唯一的 {key}={target}")
+    return matches[0]
+
+
+def _resolve(row: dict, context: str, chapters: list, refs: dict) -> tuple[dict, dict]:
+    cid, eid, sid = (_plain(row, field, context) for field in ("chapter", "evidence", "source"))
+    chapter = _unique(chapters, "chapter_id", cid, context)
+    point = _unique(chapter.get("data_points") or [], "evidence_id", eid, context)
+    source = _unique(chapter.get("sources") or [], "source_id", sid, context)
+    if not isinstance(point.get("source_ids"), list) or sid not in point["source_ids"]:
+        raise ValueError(f"{context} {cid}/{eid} 没有关联 {sid}")
+    provenance = point.get("provenance")
+    locations = [p for p in (provenance if isinstance(provenance, list) else []) if isinstance(p, dict)
+                 and p.get("source_id") == sid and str(p.get("locator") or "").strip()
+                 and str(p.get("excerpt") or "").strip()]
+    if not locations:
+        raise ValueError(f"{context} {cid}/{eid}/{sid} 缺少该来源的原文位置或摘录")
+    url = str(source.get("url") or "")
+    matches = refs.get(canonical_url_key(url), [])
+    if not url.startswith(("http://", "https://")) or len(matches) != 1:
+        raise ValueError(f"{context} {cid}/{sid} 无法定位唯一的章节引用")
+    citation, citation_tier = matches[0]
+    return {
+        "chapter": cid, "evidence": eid, "source": sid,
+        "finding": _plain(row, "finding", context), "effects": row.get("effects"),
+        "citation": citation, "url": url, "locator": locations[0]["locator"],
+        "excerpt": locations[0]["excerpt"], "citation_tier": citation_tier,
+        "tier": source.get("tier"), "limitations": point.get("limitations", []),
+    }, source
+
+
+def _checks(did: str, problem: dict, row: dict, facts: list, multiple: bool) -> list:
+    """Bind each proposed explanation and its rival to located observations."""
+    questions = problem["subquestions"]
+    checks = row.get("checks")
+    if not isinstance(checks, dict) or set(checks) != set(questions):
+        raise ValueError(f"{did} 逐项核验必须覆盖大纲中的全部子问题")
+    used, results = set(), []
+    for qid, question in questions.items():
+        context = f"{did}/{qid}"
+        check = checks[qid]
+        fields = {k: _plain(check, k, context) for k in ("mechanism", "alternative", "test")}
+        if len({_norm(v).rstrip("。！？.!?") for v in fields.values()}) != 3:
+            raise ValueError(f"{context} 可能机制、替代解释与验证方法不得重复")
+        linked = [fact for fact in facts if qid in fact["addresses"]]
+        if not linked:
+            if row["preferred"] is not None:
+                raise ValueError(f"{context} 缺少观察，整体判断须保留未决")
+            fields["gap"] = _plain(check, "gap", context)
+        used.update(f["chapter"] for f in linked)
+        results.append({"id": qid, "question": question, **fields})
+    if multiple and facts and len(used) < 2 and not row.get("scope_limit"):
+        raise ValueError(f"{did} 只有一章的观察，须注明 scope_limit 并保留未决")
+    return results
+
+
+def evaluate(plan: dict, results: dict, chapters: list, citations: list) -> dict:
+    """Validate an author's comparison. Only a located source can distinguish hypotheses."""
+    validate_plan(plan)
+    if not isinstance(results, dict) or set(results) != set(plan):
+        raise ValueError("分析记录的问题 ID 必须与 analysis_plan 一一对应")
+    refs = {}
+    for r in citations:
+        url = canonical_url_key(str(r.get("url") or ""))
+        if url and re.fullmatch(r"[1-9]\d*", str(r.get("id"))):
+            refs.setdefault(url, []).append((int(r["id"]), r.get("tier")))
+    entries = {}
+    for did, problem in plan.items():
+        options = problem["hypotheses"]
+        row = results[did]
+        fields = {k: _plain(row, k, did) for k in ("comparison", "judgment", "action", "change_if")}
+        if len({_norm(v) for v in fields.values()}) != len(fields):
+            raise ValueError(f"{did} 口径、判断、行动和改判条件不得互相复制")
+        preferred = row.get("preferred")
+        if "preferred" not in row or (preferred is not None and
+                                      (not isinstance(preferred, str) or preferred not in options)):
+            raise ValueError(f"{did} preferred 应为已登记的假设 ID，证据不足填 null")
+        if preferred is None:
+            fields["gap"] = _plain(row, "gap", did)
+        observations = row.get("observations")
+        if not isinstance(observations, list):
+            raise ValueError(f"{did} observations 应为数组")
+        parts = problem.get("subquestions")
+        if not parts and "checks" in row:
+            raise ValueError(f"{did} 须先在大纲中登记子问题")
+        sources, facts, distinguishing = [], [], []
+        seen = set()
+        unresolved = set(options) - {preferred}
+        for i, obs in enumerate(observations):
+            context = f"{did}/observations[{i}]"
+            fact, source = _resolve(obs, context, chapters, refs)
+            if parts:
+                addresses = obs.get("addresses")
+                if (not isinstance(addresses, list) or not addresses
+                        or any(not isinstance(q, str) or q not in parts for q in addresses)
+                        or len(set(addresses)) != len(addresses)):
+                    raise ValueError(f"{context} addresses 须列出此观察涉及的已登记子问题，不得重复")
+                fact["addresses"] = addresses
+                if "metric" in obs:
+                    metric = _plain(obs, "metric", context)
+                    occurrence = r"(?<![\d.,])" + re.escape(metric) + r"(?![\d%％]|[.,]\d)"
+                    if not re.search(occurrence, fact["finding"]) or not re.search(r"\d", metric):
+                        raise ValueError(f"{context} 重点数字须原样取自观察原句")
+                    fact.update(metric=metric, basis=_plain(obs, "basis", context))
+                elif "basis" in obs:
+                    raise ValueError(f"{context} basis 需要对应的 metric")
+            elif "addresses" in obs or "metric" in obs or "basis" in obs:
+                raise ValueError(f"{context} 须先在大纲中登记子问题")
+            identity = (fact["chapter"], fact["evidence"], fact["source"])
+            if identity in seen:
+                raise ValueError(f"{context} 重复使用同一证据与来源")
+            seen.add(identity)
+            effects = fact["effects"]
+            if (not isinstance(effects, dict) or set(effects) != set(options)
+                    or any(v not in ("+", "-", "?") for v in effects.values())):
+                raise ValueError(f"{context} 须对每个假设分别标注 +、- 或 ?")
+            if "+" in effects.values() and "-" in effects.values():
+                distinguishing.append(fact["citation"])
+                if (preferred and effects[preferred] == "+" and fact["tier"] in ("A", "B")
+                        and fact["citation_tier"] in ("A", "B")):
+                    unresolved.difference_update(k for k, v in effects.items() if v == "-")
+            facts.append(fact)
+            sources.append(source)
+        groups = len(independent_source_groups(sources))
+        if parts:
+            fields["checks"] = _checks(did, problem, row, facts, len(chapters) > 1)
+            if "scope_limit" in row:
+                fields["scope_limit"] = _plain(row, "scope_limit", did)
+        if preferred:
+            if len(chapters) > 1 and len({f["chapter"] for f in facts}) < 2:
+                raise ValueError(f"{did} 跨章判断只使用了一章的材料")
+            if groups < 2:
+                raise ValueError(f"{did} 合并转载与同源材料后不足两个独立来源，请保留未决")
+            if unresolved:
+                raise ValueError(f"{did} 缺少能区分 {preferred} 和 {sorted(unresolved)} 的 A/B 级证据，请保留未决")
+        entries[did] = {
+            "question": problem["question"], "hypotheses": options, "preferred": preferred,
+            "facts": facts, "independent_groups": groups, "distinguishing": sorted(set(distinguishing)),
+            **fields, "review_status": "human_review_pending",
+        }
+    return entries
+
+
+def _render_checks(entry: dict) -> str:
+    lines = [f"**决策问题** {entry['question']}", "", f"**研究判断** {entry['judgment']}", ""]
+    metrics = [f for f in entry["facts"] if "metric" in f]
+    if metrics:
+        lines.extend(["| 观察值 | 统计口径 | 证据与限制 |", "|---|---|---|"])
+        for f in metrics:
+            lines.append(f"| {f['metric']} | {f['basis']} | {f['finding']}[{f['citation']}] |")
+        lines.append("")
+    lines.extend([f"**综合分析** {entry['comparison']}", ""])
+    if entry.get("scope_limit"):
+        lines.extend([f"**资料范围** {entry['scope_limit']}", ""])
+    if entry["preferred"] is None:
+        lines.extend([f"**尚未证实** {entry['gap']}", ""])
+    lines.extend([f"**建议行动** {entry['action']}", "", f"**改判条件** {entry['change_if']}", "",
+                  "| 可能的解释 | 可以观察到的结果 |", "|---|---|"])
+    for option in entry["hypotheses"].values():
+        lines.append(f"| {option['claim']} | {option['prediction']} |")
+    for number, check in enumerate(entry["checks"], 1):
+        linked = [f for f in entry["facts"] if check["id"] in f["addresses"]]
+        refs = "".join(f"[{n}]" for n in dict.fromkeys(f["citation"] for f in linked))
+        lines.extend(["", f"**{number:02d}　{check['question']}**{refs}", ""])
+        for f in linked:
+            if "metric" not in f and f["addresses"][0] == check["id"]:
+                lines.extend([f"{f['finding']}[{f['citation']}]", ""])
+        if "gap" in check:
+            lines.extend([f"**证据缺口** {check['gap']}", ""])
+        lines.extend([f"**可能机制** {check['mechanism']}", "",
+                      f"**另一种解释** {check['alternative']}", "", f"**如何验证** {check['test']}"])
+    return "\n".join(lines)
+
+
+def render(entry: dict) -> str:
+    """Write a compact reader-facing passage with the chapter citation numbers."""
+    if "checks" in entry:
+        return _render_checks(entry)
+    lines = [f"**{entry['question']}**", "", entry["judgment"], ""]
+    lines.extend(["| 可能的解释 | 可以观察到的结果 |", "|---|---|"])
+    for option in entry["hypotheses"].values():
+        lines.append(f"| {option['claim']} | {option['prediction']} |")
+    lines.append("")
+    if entry["facts"]:
+        for fact in entry["facts"]:
+            lines.extend([f"{fact['finding']}[{fact['citation']}]", ""])
+    lines.extend([entry["comparison"], ""])
+    if entry["preferred"] is None:
+        lines.extend([entry["gap"], ""])
+    lines.extend([entry["action"], "", entry["change_if"]])
+    return "\n".join(lines)
+
+
+def insert(text: str, entries: dict) -> str:
+    if Counter(MARKER.findall(text)) != Counter(entries.keys()):
+        raise ValueError("每个登记问题须在综合摘要中独占一行放置一次 <!-- analysis:D1 -->")
+    return MARKER.sub(lambda m: render(entries[m[1]]), text)
+
+
+def _paragraphs(body: str) -> set[str]:
+    tokens = MarkdownIt("commonmark", {"html": True}).enable("table").parse(body)
+    blocks = set()
+    for i, token in enumerate(tokens):
+        if token.type != "inline" or tokens[i - 1].type == "heading_open":
+            continue
+        text = "".join(c.content for c in (token.children or []) if c.type == "text")
+        if text:
+            blocks.add(_norm(text))
+    return blocks
+
+
+def verify_visible(entries: dict, body: str) -> list[str]:
+    """Require visible passages, with each observation attached to its own citation."""
+    if not entries:
+        return []
+    actual = _paragraphs(body)
+    errors = []
+    for did, entry in entries.items():
+        if "checks" in entry and render(entry).strip() not in body:
+            errors.append(f"{did} 子问题、证据与验证方法的排列或绑定已改变")
+        for expected in sorted(_paragraphs(render(entry))):
+            if expected not in actual:
+                errors.append(f"{did} 综合摘要原句改变或引用错位：{expected[:95]}")
+    return errors
+
+
+def load(root: Path, brief: dict, chapters: list, citations: list,
+         *, outline: dict | None = None) -> dict:
+    path = root / REVIEW_PATH
+    plan = brief.get("analysis_plan")
+    if outline is None and (root / ".research-workflow.json").is_file():
+        state = json.loads((root / ".research-workflow.json").read_text(encoding="utf-8"))
+        if not isinstance(state, dict):
+            raise ValueError("工作流状态须为对象")
+        outline = state.get("outline_analysis_plan")
+    if outline is not None and outline != plan:
+        raise ValueError("竞争性假设与大纲阶段登记不一致")
+    if ("analysis_plan" not in brief or plan == {}) and not path.exists():
+        return {}  # Descriptive research and v2.4 archives without an analysis plan.
+    validate_plan(plan)
+    if not path.is_file():
+        raise ValueError(f"缺少 {REVIEW_PATH}，请按已登记问题综合证据")
+    return evaluate(plan, json.loads(path.read_text(encoding="utf-8")), chapters, citations)
+
+
+def digest(entries: dict) -> str:
+    encoded = json.dumps(entries, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(encoded.encode()).hexdigest()

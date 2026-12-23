@@ -2,11 +2,80 @@
 from __future__ import annotations
 
 from datetime import date
+import re
 from typing import Any
 
 
 def _text(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
+
+
+def support_ids(row: dict) -> list[str]:
+    """A mixed-role fragment stays visible, but does not establish independent support."""
+    other = set(row.get("opposing_evidence_ids", []))
+    return [eid for eid in row.get("supporting_evidence_ids", []) if eid not in other]
+
+
+def planned_questions(plan: dict) -> set[tuple[str, str]]:
+    if not isinstance(plan, dict) or not plan:
+        raise ValueError("请在 delivery_brief.json 的 p0_questions 登记本次必答问题")
+    required = set()
+    for cid, ids in plan.items():
+        if (not re.fullmatch(r"ch\d{2}", cid) or not isinstance(ids, list) or not ids
+                or not all(_text(i) for i in ids) or len(set(ids)) != len(ids)):
+            raise ValueError(f"{cid} 的 p0_questions 须按 chNN 登记不重复的问题 ID 列表")
+        required.update((cid, i) for i in ids)
+    return required
+
+
+def role_note(row: dict, eid: str) -> str:
+    notes = row.get("evidence_role_notes")
+    note = notes.get(eid) if isinstance(notes, dict) else None
+    if not isinstance(note, dict) or not _text(note.get("support")) or not _text(note.get("oppose")):
+        return ""
+    if note["support"].strip() == note["oppose"].strip():
+        return ""
+    return f"{eid} 支持条件为{note['support']}，反对条件为{note['oppose']}，未参与计数"
+
+
+def decision_errors(chapters: list[dict], brief: dict, visible_text: str,
+                    outline_plan: dict | None = None) -> list[str]:
+    """Compare the predeclared questions with the final, visible answers."""
+    errors = []
+    required = set()
+    try:
+        if "p0_questions" in brief:
+            required = planned_questions(brief["p0_questions"])
+        if outline_plan is not None:
+            for cid, qid in sorted(planned_questions(outline_plan) - required):
+                errors.append(f"{cid}/{qid}：交付约定遗漏了大纲阶段的 P0 问题")
+    except ValueError as exc:
+        errors.append(str(exc))
+    seen = set()
+    for ch in chapters:
+        cid = ch["chapter_id"]
+        for q in ch.get("research_questions", []):
+            if q.get("priority") != "P0":
+                continue
+            qid = q["question_id"]
+            seen.add((cid, qid))
+            if q["status"] != "unanswered":
+                if not _text(q.get("answer")) or "".join(q["answer"].split()) not in visible_text:
+                    errors.append(f"{cid}/{qid}：正文缺少 P0 回答原句 answer")
+            if q["status"] != "answered":
+                for field in ("gap_reason", "decision_impact"):
+                    if not _text(q.get(field)) or "".join(q[field].split()) not in visible_text:
+                        errors.append(f"{cid}/{qid}：正文缺少 P0 缺口或决策影响 {field}")
+        # The v2.4 brief opts into explicit role explanations. Keep old archives readable.
+        if "p0_questions" in brief:
+            for row in [*ch["claims"], ch["chapter_conclusion"]]:
+                overlap = set(row["supporting_evidence_ids"]) & set(row["opposing_evidence_ids"])
+                missing = overlap - set(row.get("evidence_role_notes", {}))
+                if missing:
+                    errors.append(f"{cid}/{row['claim_id']}：请拆分正反证据或分别解释作用 {sorted(missing)}")
+    for cid, qid in sorted(required - seen):
+        errors.append(f"{cid}/{qid}：计划中的 P0 问题缺失或被降级")
+    return errors
 
 
 def validate_quality_metadata(chapter: dict) -> list[str]:
@@ -44,6 +113,13 @@ def validate_quality_metadata(chapter: dict) -> list[str]:
             errors.append(f"{path}.question: 不得为空")
         if question.get("status") not in ("answered", "partial", "unanswered"):
             errors.append(f"{path}.status: 必须为 answered/partial/unanswered")
+        if question.get("priority") not in (None, "P0", "P1", "P2", "高"):
+            errors.append(f"{path}.priority: 研究问题优先级须为 P0/P1/P2")
+        if question.get("priority") == "P0":
+            if question.get("status") != "unanswered" and not _text(question.get("answer")):
+                errors.append(f"{path}.answer: P0 问题须登记回答原句")
+            if question.get("status") != "answered" and not _text(question.get("decision_impact")):
+                errors.append(f"{path}.decision_impact: P0 缺口须注明对决策的影响")
         linked = refs(question, "evidence_ids", evidence, path)
         if question.get("status") in ("answered", "partial") and not linked:
             errors.append(f"{path}: 已回答或部分回答必须关联 evidence_ids")
@@ -100,6 +176,18 @@ def validate_quality_metadata(chapter: dict) -> list[str]:
         cc_priority = conclusion.get("priority")
         if cc_priority is not None and cc_priority not in ("P0", "P1"):
             errors.append("chapter_conclusion.priority: 必须为 P0/P1")
+
+    for row in [*chapter.get("claims", []), conclusion]:
+        if not isinstance(row, dict) or "evidence_role_notes" not in row:
+            continue
+        notes = row["evidence_role_notes"]
+        overlap = set(row["supporting_evidence_ids"]) & set(row["opposing_evidence_ids"])
+        if not isinstance(notes, dict) or set(notes) - overlap:
+            errors.append("evidence_role_notes 只能按正反共用的证据 ID 登记")
+            continue
+        for eid in notes:
+            if not role_note(row, eid):
+                errors.append(f"evidence_role_notes.{eid} 应分别写明支持和反对的条件")
 
     for i, point in enumerate(chapter.get("data_points", [])):
         if not isinstance(point, dict):
@@ -179,7 +267,7 @@ def build_quality_scorecard(chapters: list[dict]) -> dict:
 
         def ab_backed(item: dict) -> bool:
             sids: list[str] = []
-            for eid in item.get("supporting_evidence_ids", []):
+            for eid in support_ids(item):
                 point = evidence.get(eid) or {}
                 sids.extend(point.get("source_ids", []) or [])
             return any((source_map.get(sid) or {}).get("tier") in {"A", "B"} for sid in sids)
@@ -195,11 +283,15 @@ def build_quality_scorecard(chapters: list[dict]) -> dict:
 
         supported = 0
         for claim in chapter["claims"]:
-            if claim["supporting_evidence_ids"]:
+            if support_ids(claim):
                 supported += 1
             else:
                 finding("claim_support_missing", claim["claim_id"], "补充支撑证据，或明确标注为尚未证实的假设并说明限制。")
+        priority_questions = [q for q in questions if q.get("priority") == "P0"]
         metrics = {
+            "p0_question_answer_coverage": _metric(
+                sum(q["status"] == "answered" for q in priority_questions), len(priority_questions)
+            ),
             "question_plan_coverage": _metric(bool(questions), 1),
             "claim_support_coverage": _metric(supported, len(chapter["claims"])),
             "evidence_provenance_coverage": _metric(located, len(evidence)),

@@ -5,10 +5,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests import requires_chromium
 from tools.check_env import chromium_install_location, load_chromium_spec, smoke_check
 
 
 class EnvironmentCheckTests(unittest.TestCase):
+    @requires_chromium
     def test_smoke_check_runs_minimal_delivery_and_cleans_up(self) -> None:
         self.assertEqual(smoke_check(), [])
         self.assertFalse((Path(__file__).resolve().parent.parent / "projects" / "_env_smoke").exists())

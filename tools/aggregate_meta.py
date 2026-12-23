@@ -18,10 +18,10 @@ from typing import Any
 
 try:
     from tools.source_identity import canonical_url_key, independent_source_groups
-    from tools.research_quality import validate_quality_metadata
+    from tools.research_quality import role_note, support_ids, validate_quality_metadata
 except ModuleNotFoundError:
     from source_identity import canonical_url_key, independent_source_groups
-    from research_quality import validate_quality_metadata
+    from research_quality import role_note, support_ids, validate_quality_metadata
 
 
 SD_HEADER = [
@@ -497,9 +497,10 @@ def emit_evidence(chapters: list[dict[str, Any]]) -> list[dict[str, str]]:
     for chapter in chapters:
         source_map, evidence_map = _source_maps(chapter)
         conclusion = chapter["chapter_conclusion"]
-        support_ids = _ids(conclusion.get("supporting_evidence_ids"))
-        oppose_ids = _ids(conclusion.get("opposing_evidence_ids"))
-        support = [evidence_map[item] for item in support_ids]
+        supporting = support_ids(conclusion)
+        mixed = set(conclusion["supporting_evidence_ids"]) & set(conclusion["opposing_evidence_ids"])
+        oppose_ids = [eid for eid in _ids(conclusion.get("opposing_evidence_ids")) if eid not in mixed]
+        support = [evidence_map[item] for item in supporting]
         oppose = [evidence_map[item] for item in oppose_ids]
         source_ids = list(dict.fromkeys(sid for item in support for sid in _ids(item.get("source_ids"))))
         source_records = [source_map[sid] for sid in source_ids]
@@ -512,14 +513,16 @@ def emit_evidence(chapters: list[dict[str, Any]]) -> list[dict[str, str]]:
         rows.append({
             "conclusion_id": _string(conclusion.get("claim_id")),
             "core_conclusion": judgment,
-            "supporting_evidence": "; ".join(support_ids),
+            "supporting_evidence": "; ".join(supporting),
             "opposing_evidence": "; ".join(oppose_ids),
             "source_tier": "; ".join(f"{tier}:{count}" for tier, count in sorted(tiers.items())),
             "independent_source_count": str(len(independent)),
             "strong_source_count": str(strong_count),
             "sufficiency": _sufficiency(source_records, len(oppose), limitations),
             "final_judgment": f"{judgment} 【适用条件】{conditions}" if conditions else judgment,
-            "limitations": "; ".join(limitations),
+            "limitations": "; ".join(limitations + [
+                role_note(conclusion, eid) or f"{eid} 正反共用，未参与计数" for eid in sorted(mixed)
+            ]),
         })
     return rows
 

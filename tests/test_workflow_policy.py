@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from tools.workflow_policy import (
@@ -34,7 +35,10 @@ class WorkflowPolicyTests(unittest.TestCase):
             if state["phase"] == "research":
                 state = register_chapters(state, ["ch01"])
                 state = update_chapter_status(state, "ch01", "completed")
-            state, action = advance_state(state, self.config, confirmed=False)
+            with patch("tools.workflow_policy.acceptance", return_value=(
+                "accepted", {"delivery_digest": "verified", "core_passed": True}
+            )):
+                state, action = advance_state(state, self.config, confirmed=False, root=Path("."))
             actions.append(action)
             if action == "needs_confirmation":
                 state, action = advance_state(state, self.config, confirmed=True)

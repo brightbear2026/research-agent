@@ -1,0 +1,62 @@
+# research-agent
+
+**Research reports with a visible trail from the decision to the source.**
+
+[中文](README.md) · [Read the sample](examples/helpdesk/report/research_report.md) · [Download the interactive report](examples/helpdesk/report/research_report.html?raw=true) · [CI](https://github.com/brightbear2026/research-agent/actions/workflows/ci.yml)
+
+Open this repository in Claude Code, Codex or Hermes. Your agent finds sources, compares explanations and writes the report. The Python tools assemble chapters, check citations and generate Markdown, interactive HTML and an evidence matrix. The default report language is Chinese.
+
+## Try the reader without installing anything
+
+If an AI support system closes 72% of tickets automatically, how much staff time does it save? In this [simulated example](examples/helpdesk/README.md), 90 tickets reopen. Rework and quality checks reduce the saving to 10%. The data cannot tell us how many people need to cover the busiest shift.
+
+[![Report showing three metrics with different denominators](docs/images/report.png)](examples/helpdesk/report/research_report.md)
+
+Open the [HTML file](examples/helpdesk/report/research_report.html) on GitHub, click **Download raw file**, then open the saved file in a browser. Click the superscript `2` next to the 10% row to check [the original timesheet](examples/helpdesk/data/hours.csv). Press Escape to return to the same paragraph.
+
+[![An inline citation opens the source without leaving the report](docs/images/citation.png)](examples/helpdesk/data/hours.csv)
+
+<details>
+<summary>See the chapter comparing handling time, reopened tickets and quality checks in dark mode</summary>
+
+[![Chapter two in dark mode with a breakdown of the 10-hour saving](docs/images/chapter.png)](examples/helpdesk/report/research_report.md)
+
+</details>
+
+## Run a research project
+
+You need Git, [uv](https://docs.astral.sh/uv/), Python 3.13+ and an agent with web search, file access and command execution. Your agent supplies the model and search services. Their usage limits and charges apply.
+
+```bash
+git clone https://github.com/brightbear2026/research-agent.git
+cd research-agent
+uv sync --locked
+uv run playwright install chromium
+uv run python tools/check_env.py
+```
+
+Open the **whole repository** and use one of the following prompts in the agent chat.
+
+| Host | Example |
+| --- | --- |
+| Claude Code | `/deep-research How should a support team measure AI-assisted labor savings? Compare closure, rework and total hours. mode=regular` |
+| Codex / ChatGPT Work with workspace skills | `Use $deep-research-work to assess how support teams should measure AI-assisted labor savings. mode=regular` |
+| Hermes or another compatible host | Load [SKILL.md](SKILL.md) from the repository root. Keep the accompanying tools, templates and references. |
+
+Use `mode=plan` for a preliminary survey and outline, `mode=regular` for three review checkpoints or `mode=execution` for continuous work subject to host permissions. Set `depth=快速` for 3–5 chapters, `depth=标准` for 5–8 or `depth=深度` for 6–10 with additional verification.
+
+Reports are written to `projects/<topic>/report/research_report.html` and `research_report.md`. Inspect `data/citations.csv`, `evidence/evidence_matrix.csv`, `evidence/research_gaps.md` and `data/qc_debt.json` before using a conclusion. Automated checks cover evidence links and editing drift. A reviewer still needs to evaluate interpretation, recency and sample quality.
+
+To distribute a single file, replace `my-topic` with your project folder. Convert remote images and Mermaid diagrams to local static images first.
+
+```bash
+uv run python tools/export_report.py projects/my-topic deliverables/my-topic.html
+```
+
+Research starts independently by default. Local report indexing and topic tracking are opt-in. Git ignores research projects, exported reports and local watches. Review sensitive data before sharing or passing it to external services.
+
+## Checks and troubleshooting
+
+Use `uv run python -m tests core` for non-browser tests or `uv run python -m tests` for the full suite. On Linux, use `uv run playwright install --with-deps chromium` if system libraries are missing. If a restricted macOS session rejects Chromium with error 1100, run `uv run python -m tests browser` from a terminal that permits browser startup or use CI.
+
+[Guide in Chinese](docs/guide.md) · [Release notes](CHANGELOG.md) · [Issues](https://github.com/brightbear2026/research-agent/issues) · [MIT License](LICENSE)

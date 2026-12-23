@@ -8,7 +8,7 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 严格遵循本仓库 `CLAUDE.md` 的全部约定。按下面 **6 阶段**推进；确认点和停止位置必须服从 `tools/workflow_policy.py` 的状态结果，不得只凭提示词自行判断。
 
 ## 0. 解析与初始化
-- **每个课题独立启动，不前置参考 `projects/` 下其他课题的历史报告/产出**。新课题从课题本身的研究问题与关键词出发；既有课题报告仅作交付归档，不作为新课题的背景输入。除非用户明确要求引用某既有课题结论，否则不读取其他课题目录。
+- 新课题从当前问题、资料截止日和验收依据开始。默认隔离其他课题、知识地图和专题订阅。用户明确要求延续研究时，先列本轮要独立验证的假设和失效条件。
 - 从参数解析 `depth`（默认「标准」）。规则：
   - 快速：3–5 个核心论证章节；重要结论 ≥1 个 A/B 级来源，数值声明仍须 ≥2 个独立来源；截图按需。
   - 标准：5–8 个论证章节；重要结论 ≥2 个独立来源且至少含 A/B 级；需读者辨认原文、图表或界面时采集关键区块。
@@ -32,6 +32,8 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 → 完成后调用状态机 `advance`；仅当返回 `needs_confirmation` 时用 `AskUserQuestion` 确认，再 `advance --confirmed`。
 
 ## 阶段二 · 广泛调研
+独立检索本轮原始证据，记录初判、反例与缺口。忽略旧的 `sources/prior_research.md`。用户要求延续研究时，在独立初判之后才按 `references/research_memory.md` 回查指定资料。研究对象、时间、版本或分母发生变化时另立问题，逐项重新取证。
+
 围绕课题在「学术论文/关键人物/头部企业/政策标准/市场数据/券商与投行研报/案例」7 维做广泛搜索（中英关键词各多组，含反方词）。产出（写入 `sources/stage2_survey.md`）：
 - 论文清单、关键人物清单、头部企业清单、政策/标准清单、数据来源清单、券商研报候选清单、案例清单（含成功与失败）。券商研报候选清单至少记录机构、分析师、报告类型、覆盖对象、发布日期、预测期、关键假设、原始链接/页码、访问限制、利益冲突披露和可用于验证的论点；最终实际采用的研报在阶段五从章节元数据聚合到 `data/broker_report_list.csv`。
 - 初步重要发现、争议点、资料缺口（同步填 `evidence/research_gaps.md`）。
@@ -41,7 +43,8 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 → 完成后调用状态机 `advance`；仅当返回 `needs_confirmation` 时确认。
 
 ## 阶段三 · 论证地图与正式大纲（基于调研，非预设）
-从启动记录逐项分配必答问题到章节；计划模式在大纲确认时一并处理待定取舍，将用户修正同步到启动记录、大纲和检索任务。
+对影响决策的分歧，按 `references/analysis_review.md` 在交付约定的 `analysis_plan` 中登记竞争性解释和预期观察。复杂因果问题拆成 `subquestions`，随研究卡下发。
+从启动记录逐项分配必答问题到章节，离开大纲阶段前将章节和题号写入 `sources/delivery_brief.json` 的 `p0_questions`，按 `references/research_quality.md` 下发给研究者。计划模式在大纲确认时一并处理待定取舍，将用户修正同步到启动记录、大纲和检索任务。
 只为“视觉明显优于段落/表格”的关系、架构、流程、时间轴、象限或竞争格局规划 Diagram Design 图，通常每章不超过 2 张；记录 `fig_id / visual_type / size / detail / profile / source_ids / supports_claim_ids`。简单关系保留 Mermaid 或正文，不机械制图。
 先产出 `sources/stage3_argument_map.yaml`：研究问题、一句话答案、总论点、3–7 个核心分论点、分论点依赖关系、所需正反证据、承载章节与决策含义。再据此产出三级大纲 `sources/stage3_outline.md`。**不默认套用固定 13 章**；历史、人物、政策、企业等材料只有在支撑核心论点时才独立成章，否则放进最相关章节或证据附件。每章列出：读者问题、一句话结论、在总论证中的作用、依赖/交给相邻章节的问题、交付形态、所需正反证据、预期图表与截图。大纲必须是调研结果，不是预设答案的包装。
 **检索任务类型化**：大纲定稿时为每章编译类型化检索任务清单（写入 `sources/stage3_search_tasks.yaml`，随研究卡下发）：`explore`=章节探索、`refute`=反方/局限/失败案例检索、`pin`=必引原文定向锁定（回到提出方法、数据集、指标的一手来源，不引二手转述）。每条任务带 `task_id / focus / 预期证据`，阶段四登记进章节 `search_tasks` 并回填状态；未完成的 refute 任务终检给补研建议。确实无反证也是合法结果，记录查询即可，不得虚构反证。
@@ -64,9 +67,10 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 
 ## 阶段五 · 确定性组装 + 总编辑
 0. **综合前补研轮**：读 `evidence/research_gaps.md`、各章 `gaps` 与 `data/quality_scorecard.json`（若已有），只挑可能改变章节结论或总论点的缺口补研；补到的证据回写章节草稿与 `.meta.json`，补不到的写进该章"证据边界"。不做与结论无关的扩展检索。
+对已登记的分析问题，按 `references/analysis_review.md` 汇总 `data/analysis_review.json`，在综合摘要逐题放置 `<!-- analysis:D1 -->`。有子问题时用 `addresses` 绑定观察，逐项写 `checks`。把首要决策放在摘要开头。证据不足就说明未决原因，禁止按来源票数选答案。
 先按 `references/report_delivery.md` 完成并核证 `report/_synthesis.md`：按必答问题逐题写判断、为什么、证据边界（含改变判断的信号），`merge.py` 会校验结构。
 
-1. 运行 `uv run python tools/merge.py <项目名> --require-meta --require-synthesis ...`，把所有草稿中的源标签按 URL 去重并分配全局 `[n]`，生成 `data/citations.csv`、`data/chapter_meta.json`、`data/claim_ledger.json` 与 `report/_assembled_report.md`。声明账本冻结编辑前的声明—证据关系以及数字、日期、实体、确定性和限制条件锚点。
+1. 运行 `uv run python tools/merge.py <项目名> --require-meta --require-synthesis --depth <档位> ...`，把所有草稿中的源标签按 URL 去重并分配全局 `[n]`，生成 `data/citations.csv`、`data/chapter_meta.json`、`data/claim_ledger.json` 与 `report/_assembled_report.md`。声明账本冻结编辑前的声明—证据关系以及数字、日期、实体、确定性和限制条件锚点。
 2. 运行 `uv run python tools/aggregate_meta.py --root <项目名> --dry-run` 校验 schema v2、ID 引用和数值限定字段；通过后再用 `--force` 聚合 `source_data.csv`、`broker_report_list.csv`、`diagram_manifest.csv` 与 evidence 矩阵。随后运行 `uv run python tools/diagram_assets.py <项目名>/data/diagram_manifest.csv --root <项目名> --validate-only`。券商研报来源在 meta 中使用 `source_type=broker_report`，并按券商研究所设置 `independence_group`；聚合器会先备份旧 CSV，再原子替换。不要从读者正文反向解析内部数据，也不得用结论文本充当支撑证据。
 3. **图表审阅**：对每张关键分析图或比较表逐张回答三个问题：各列是否同口径可比；图中的关系有没有来源依据；读者看完能得出什么判断。答不出的图退回重做或改成表格，不得保留"看起来专业"的图。
 4. 派发 `report-editor` 总编辑代理。它读取组装稿、argument map、大纲和术语表，只做重组、压缩、去重和语言编辑，**不得搜索或新增事实、数字、来源、案例与引用编号**，输出 `report/research_report.md`。
@@ -79,13 +83,13 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 ## 阶段六 · 交付
 1. `uv run python tools/screenshot.py <项目名>/data/screenshot_manifest.csv --root <项目名> --deadline-seconds 600` 生成真实截图与 `figures.csv`。输出仅限 `images/`，PDF 采用流式限额下载与有限退避；登录、验证码、付费墙、WAF 和资源超限分别记录，禁止绕过访问控制。失败页落明确占位并披露替代来源。
 2. `uv run python tools/diagram_assets.py <项目名>/data/diagram_manifest.csv --root <项目名>` 校验静态 Diagram Design 源、导出 PNG，并合并 `figures.csv`。图必须标注“根据公开资料整理”，不得冒充原始截图；无登记图时命令安全空操作。
-3. `uv run python tools/render_html.py <项目名>/report/research_report.md --root <项目名>` 生成自包含 HTML。
+3. `uv run python tools/render_html.py <项目名>/report/research_report.md --root <项目名>` 生成项目 HTML。需要单文件时，按 `references/report_delivery.md` 在终检后运行 `tools/export_report.py`。
 4. `uv run python tools/evidence.py --root <项目名>` 汇总证据库。
 5. `uv run python tools/paper_enrich.py --root <项目名> [--mail-to 邮箱]` 验证 `data/paper_list.csv` 文献存在性并回填规范元数据（Crossref/arXiv，可选 S2）。`not_found` 只是嫌疑提示——未被学术索引收录的中文文献/白皮书会落入此类，终检只作 advisory，须人工核对。
-6. `uv run python tools/qc.py --root <项目名> --citation-baseline <项目名>/report/_assembled_report.md --claim-ledger <项目名>/data/claim_ledger.json --depth <档位> --strict` 做终检。**两段式交付**：核心检查（重复/未登记引用、缺图文件、漂移 errors、占位截图、严重可读性等 errors）`exit 0` 即视为核心通过、可交付；非核心的 advisory 项（死链、链接警告、来源时效、段落级数值来源、事实标签密度等）不阻断交付，自动写入 `data/qc_debt.json` 作为已跟踪技术债。严格模式下新增数字/日期/实体、确定性或因果升级、限制条件丢失、占位截图、引用元数据缺失和严重可读性问题仍会阻止交付（它们是 errors，非 advisory）。core `exit 0` 后运行 `uv run python tools/workflow_policy.py record-debt --root <项目名>` 把债务摘要记入状态机。**死链永不阻断**——失效链接记录在 debt 清单中，Wayback 仅提供历史访问线索；有无归档不能判定来源真伪或引用是否有效。
+6. `uv run python tools/qc.py --root <项目名> --citation-baseline <项目名>/report/_assembled_report.md --claim-ledger <项目名>/data/claim_ledger.json --depth <档位> --strict` 做终检。**两段式交付**：核心检查（重复/未登记引用、缺图文件、漂移 errors、占位截图、严重可读性等 errors）`exit 0` 即视为核心通过。非核心的 advisory 项（死链、链接警告、来源时效、段落级数值来源、事实标签密度等）不阻断交付，自动写入 `data/qc_debt.json` 作为已跟踪技术债。严格模式下新增数字/日期/实体、确定性或因果升级、限制条件丢失、占位截图、引用元数据缺失和严重可读性问题仍会阻止交付（它们是 errors，非 advisory）。core `exit 0` 后运行 `uv run python tools/workflow_policy.py record-debt --root <项目名>` 把债务摘要记入状态机。**死链永不阻断**——失效链接记录在 debt 清单中，Wayback 仅提供历史访问线索；有无归档不能判定来源真伪或引用是否有效。
 7. 写 `<项目名>/README.md`（课题、文件结构、阅读方式、数据截止、截图说明、研究限制、更新方式）；「质检状态」一节须区分「核心通过（exit 0）」与「advisory 债务摘要（来自 qc_debt.json）」。
-8. 最终交付：MD + HTML + evidence 矩阵 + 截图/生成图目录；向用户汇报路径、qc 核心结果与 debt 摘要。
-→ qc 核心检查 `exit 0`、交付物齐全且 `record-debt` 完成后，调用状态机 `advance`，必须得到 `workflow_status=completed` 才算完成。advisory 债务不阻塞完成，但须在汇报中如实披露。
+8. 运行 `advance` 核对当前文件。退出码 5 表示严格检查缺失、失败或已过期，按 `references/report_delivery.md` 处理。通过后交付 MD、HTML、证据矩阵与图像并披露验收结果。
+→ 必须得到 `workflow_status=completed` 才算完成。advisory 债务不阻塞完成，但须在汇报中如实披露。
 
 ## 始终遵守
 - 不编造；无法确认就写「暂未找到可靠公开来源」。

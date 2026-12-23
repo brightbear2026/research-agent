@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>同题研究评测 · {{ sides.left.analysis.question }}</title>
+<style>
+:root{--ink:#162c36;--muted:#4c616a;--sea:#00665c;--rust:#943f0a;--line:#cad7d5}
+*{box-sizing:border-box}
+body{max-width:1150px;margin:0 auto;padding:36px 5vw 72px;font:16px/1.75 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#fcfcfa;overflow-wrap:anywhere}
+header{padding:18px 0;border-top:4px solid var(--ink)}
+h1,h2{font-family:Georgia,"Songti SC",serif;line-height:1.3;margin:0 0 .55em}
+h1{font-size:clamp(30px,4.8vw,48px);margin:27px 0 18px}
+h2{font-size:27px}h3,p{margin:0 0 .7em}
+small,.meta,aside{color:var(--muted);font-size:14px}small{display:block;margin:.25em 0}
+section{padding:22px 0 28px;border-top:2px solid var(--ink)}
+table{width:100%;border-collapse:collapse;text-align:left;font-variant-numeric:tabular-nums}
+th,td{padding:12px 14px 12px 0;vertical-align:top;border-bottom:1px solid var(--line)}
+table th:first-child{width:29%}td{width:35.5%}th{font-size:15px}
+strong,a,summary{color:var(--sea)}.caution{color:var(--rust)}strong{font-weight:650}
+summary{cursor:pointer;padding:12px 0}details{border-top:1px solid var(--line)}
+blockquote{margin:8px 0 12px;font-family:Georgia,"Songti SC",serif;color:#34474e}
+article{padding:16px 0 16px 20px;max-width:920px;border-top:1px dotted var(--line)}
+@media(max-width:670px){body{padding:20px 5vw}th,td{padding:9px 6px 9px 0}td,th,small{font-size:13px}article{padding-left:0}.rubric tr{display:block}.rubric th,.rubric td{display:block;width:100%!important}.rubric td:before{content:attr(data-label);margin-right:1em;font-weight:600}.rubric thead{display:none}}
+@media print{body{padding:0;font-size:12px}tr,article{break-inside:avoid}details>*{display:block}}
+</style>
+</head>
+<body>
+{% set arms = [('left','对照稿'),('right','候选稿')] %}
+{% macro pct(v) -%}{% if v.total %}<strong>{{ v.n }} / {{ v.total }}</strong>　{{ v.percent }}%{% else %}<span class="caution">未评估</span>{% endif %}{%- endmacro %}
+<header>
+<div class="meta">RESEARCH AGENT　/　同题研究评测　{{ version }}　·　资料截止 {{ cutoff }}</div>
+<h1>{{ sides.left.analysis.question }}</h1>
+<p>{{ topic }}</p>
+<p>两稿的题目、截止日、资料、引用表和竞争解释相同。
+{% if budget_comparable %}两稿的申报预算相同，用量登记完整且在预算内。{% else %}<span class="caution">尚未确认同等预算及完整用量，无法比较成本效率。</span>{% endif %}</p>
+{% if scope is defined %}
+<p class="meta">{% for field,title in scope_fields.items() %}{{ title }}　{{ scope[field] }}{% if not loop.last %}　·　{% endif %}{% endfor %}</p>
+{% else %}<p class="meta">两稿均未单列研究口径。适用对象、指标分母、统计期和版本仍需逐项核对。</p>{% endif %}
+<aside>评审记录　{{ reviewer or '尚未提交。事实和判断力留待核对。' }}</aside>
+</header>
+<section>
+<h2>两稿各自回答了什么</h2>
+{% if sides.left.analysis.judgment == sides.right.analysis.judgment %}<p><strong>共同判断</strong>　{{ sides.left.analysis.judgment }}</p>{% endif %}
+<table><thead><tr><th>比较项</th><th>对照稿</th><th>候选稿</th></tr></thead>
+<tbody>
+{% if sides.left.analysis.judgment != sides.right.analysis.judgment %}<tr><th>研究判断</th>{% for k,label in arms %}<td>{{ sides[k].analysis.judgment }}</td>{% endfor %}</tr>{% endif %}
+<tr><th>专题观察</th>{% for k,label in arms %}<td>{{ sides[k].analysis.facts|length }} 条，{{ sides[k].analysis.independent_groups }} 组独立来源</td>{% endfor %}</tr>
+<tr><th>解释与缺口</th>{% for k,label in arms %}{% set a=sides[k].analysis %}<td>{{ a.hypotheses[a.preferred].claim if a.preferred else '解释未决' }}<small>{{ a.get('gap','') }}</small></td>{% endfor %}</tr>
+<tr><th>改判条件</th>{% for k,label in arms %}<td>{{ sides[k].analysis.change_if }}</td>{% endfor %}</tr>
+</tbody></table>
+</section>
+<section>
+<h2>证据质量与研究成本</h2>
+<p>两稿共记录 {{ evaluation.left.facts|length + evaluation.right.facts|length }} 次观察。按来源网址和陈述去重后，共 {{ distinct_observations }} 条。</p>
+<table><thead><tr><th>指标与口径</th><th>对照稿</th><th>候选稿</th></tr></thead><tbody>
+<tr><th>原文相符率<small>所核原文能否支持观察</small></th>{% for k,label in arms %}<td>{{ pct(evaluation[k].accuracy) }}<small>有明确原文判定的观察 {{ evaluation[k].audit_coverage.n }} / {{ evaluation[k].audit_coverage.total }}</small></td>{% endfor %}</tr>
+<tr><th>截止日版本覆盖率<small>有明确判定且版本日期不晚于 {{ cutoff }}</small></th>{% for k,label in arms %}<td>{{ pct(evaluation[k].dated_coverage) }}<small>其中与原文相符 {{ evaluation[k].dated_agreement.n }} 条</small></td>{% endfor %}</tr>
+{% if evaluation.left.archive_support.total or evaluation.right.archive_support.total %}
+<tr><th>存档摘录支持度<small>仅统计用存档核对的观察</small></th>{% for k,label in arms %}<td>{{ pct(evaluation[k].archive_support) }}<small>只检查现存短摘录能否支撑所述要点</small></td>{% endfor %}</tr>
+{% endif %}
+<tr><th>原始证据可追溯率<small>分母为全稿结构化证据</small></th>{% for k,label in arms %}{% set s=sides[k].structure %}<td>{{ pct(s.traceable) }}<small>关联来源缺完整发布日期 {{ s.unknown_date }} 条，晚于截止日 {{ s.future }} 条</small></td>{% endfor %}</tr>
+<tr><th>反方证据覆盖率<small>分母为全稿主张</small></th>{% for k,label in arms %}<td>{{ pct(sides[k].structure.counter) }}<small>至少一条可定位且与支持证据编号不同的反方材料</small></td>{% endfor %}</tr>
+<tr><th>每万 token 新增证据数<small>基于宿主完整登记</small></th>{% for k,label in arms %}{% set e=sides[k].efficiency %}<td>{{ e.per_10k if e.per_10k is not none else '用量不足，未评估' }}{% if e.totals %}<small>{{ e.totals.tokens }} tokens · {{ e.totals.tool_calls }} 次工具调用 · {{ e.totals.new_evidence }} 条新增证据</small>{% endif %}{% if e.budget %}<small>上限 {{ e.budget.tokens }} tokens，{{ e.budget.tool_calls }} 次调用</small>{% endif %}</td>{% endfor %}</tr>
+</tbody></table>
+<p class="meta">原文相符率只衡量有明确判定的陈述与来源是否一致，不能证实厂商效果或全文准确率。版本日期取自核对时看到的发布或更新时间，无法还原历史网页。未标日期和晚于截止日的页面不计入版本覆盖。追溯率仅检查引用和定位记录。各项分母不同，不合成总分。</p>
+</section>
+<section><h2>跨章分析与独立判断</h2>
+<table class="rubric"><thead><tr><th>评审问题</th><th>对照稿</th><th>候选稿</th></tr></thead><tbody>
+{% for code,question in rubric.items() %}<tr><th>{{ question }}</th>
+{% for k,label in arms %}{% set r=evaluation[k].rubric[code] %}
+<td data-label="{{ label }}"><strong>{{ grades[r.grade] }}</strong>　{{ r.reason }}{% if r.excerpt %}<small>“{{ r.excerpt }}”</small>{% endif %}</td>
+{% endfor %}</tr>{% endfor %}
+</tbody></table></section>
+<section><h2>逐条查看判断依据</h2>
+{% for k,label in arms %}
+<details {% if loop.last %}open{% endif %}><summary>{{ label }}　{{ evaluation[k].facts|length }} 条观察</summary>
+{% for f in evaluation[k].facts %}
+<article><p class="meta">{{ f.chapter }} / {{ f.id }} / {{ f.source }}　{% if f.url %}<a href="{{ f.url }}" rel="noreferrer">原始链接</a>{% endif %}　{{ f.locator }}</p>
+<p>{{ f.finding }}</p>
+<p><strong>{{ {'archive':'存档摘录','original':'原文','none':'待核'}[f.basis] }} · {{ results[f.result] }}</strong>　{{ f.reason }}</p>
+{% if f.basis == 'original' %}<p class="meta">核验于 {{ f.checked_on }}　<span{% if f.date_status != 'within' %} class="caution"{% endif %}>{{ dates[f.date_status] }} {{ f.version_on }}</span>
+{% if f.verified_url != f.url %}　<a href="{{ f.verified_url }}" rel="noreferrer">核对版本</a>{% endif %}</p>
+{% else %}<blockquote>{{ f.excerpt }}</blockquote>{% endif %}</article>
+{% endfor %}</details>{% endfor %}</section>
+<footer class="meta">同题评测范围仅限本次材料和问题。研究对象、时间或验收标准改变后，应另立基线。<br>语料标识 {{ corpus[:16] }}　对照稿 {{ sides.left.report[:16] }}　候选稿 {{ sides.right.report[:16] }}</footer>
+</body></html>

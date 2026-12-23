@@ -12,6 +12,11 @@ import subprocess
 import sys
 from pathlib import Path
 
+if __package__:
+    from .browser_runtime import ChromiumLaunchError, launch_chromium
+else:
+    from browser_runtime import ChromiumLaunchError, launch_chromium
+
 
 def load_chromium_spec(manifest: Path) -> tuple[str, str]:
     data = json.loads(manifest.read_text(encoding="utf-8"))
@@ -116,7 +121,7 @@ def smoke_check(timeout: int = 120) -> list[str]:
             from playwright.sync_api import sync_playwright
 
             with sync_playwright() as p:
-                browser = p.chromium.launch(headless=True)
+                browser = launch_chromium(p)
                 page = browser.new_page()
                 page.set_content(
                     "<html><body style='font-family:sans-serif;font-size:24px'>"
@@ -128,7 +133,9 @@ def smoke_check(timeout: int = 120) -> list[str]:
                 errors.append(f"Chromium 导出的 PNG 异常：{png}")
             else:
                 print(f"✓ Chromium 实际导出 PNG：{png.stat().st_size // 1024} KB")
-        except Exception as exc:  # 启动失败、沙箱限制等都算交付失败
+        except ChromiumLaunchError as exc:
+            errors.append(str(exc))
+        except Exception as exc:
             errors.append(f"Chromium 实际导出失败：{type(exc).__name__}: {str(exc)[:300]}")
 
         try:

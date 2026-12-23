@@ -5,6 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests import requires_chromium
 from tools.diagram_assets import resolve_input_path, run, validate_diagram_html
 
 
@@ -73,13 +74,16 @@ class DiagramAssetTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 resolve_input_path(root, "../escape.html")
 
+    @requires_chromium
     def test_exports_png_and_merges_figure_index(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / "diagrams").mkdir()
             (root / "images").mkdir()
             (root / "data").mkdir()
-            (root / "diagrams/FIG-101.html").write_text(VALID_HTML, encoding="utf-8")
+            # Keep the real export check independent of remote font servers.
+            offline_html = VALID_HTML.replace('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist">', '')
+            (root / "diagrams/FIG-101.html").write_text(offline_html, encoding="utf-8")
             manifest = root / "data/diagram_manifest.csv"
             fields = [
                 "fig_id", "source_html", "local_path", "title", "alt_text", "visual_type",

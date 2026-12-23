@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ decision }} · {{ b.question }}｜同题复核</title>
+<style>
+:root{color-scheme:light;--ink:#162d37;--accent:#07675e;--paper:#fbfaf6;--line:#c7d2cf;--mute:#4a5f64}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);font:16px/1.78 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink)}
+main{max-width:1040px;padding:30px 48px 70px;margin:auto}header,footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+header{border-bottom:2px solid var(--ink);padding-bottom:12px}h1,h2{font-family:"Songti SC",STSong,serif;text-wrap:balance}h1{font-size:clamp(30px,4vw,46px);letter-spacing:-.025em;line-height:1.33;margin:35px 0 20px}h2{font-size:25px;margin:0 0 12px}
+article{border-top:1px solid var(--line);padding:24px 0 18px}p{margin:0 0 12px}strong,a,summary,header b{color:var(--accent)}summary{cursor:pointer;font-size:15px;font-weight:600;padding:9px 0}
+.lead{font-size:20px;font-weight:600;line-height:1.6;color:var(--accent);margin-bottom:18px}.intro{padding-bottom:20px}.minor,small{font-size:14px;color:var(--mute)}
+.row{display:grid;grid-template-columns:142px 1fr;gap:16px;padding:10px 0}.row+.row{border-top:1px dotted var(--line)}.row p{margin:0}blockquote{margin:0 0 12px;color:var(--mute);padding:0 15px}
+table{width:100%;border-collapse:collapse;line-height:1.65;font-size:15px}th,td{padding:12px 14px 12px 0;text-align:left;vertical-align:top;border-bottom:1px solid var(--line);overflow-wrap:anywhere}th{color:var(--mute);font-weight:500}th:first-child{width:16%}td:last-child{padding-right:0}tbody th{color:var(--accent);font-weight:600}
+details p{font-size:15px}.facts{font-variant-numeric:tabular-nums}a{text-underline-offset:4px}footer{border-top:2px solid var(--ink);padding:14px 0}b.idx{display:inline-block;margin-right:14px;font:500 16px Georgia,serif;color:var(--accent)}
+@media(max-width:680px){main{padding:19px}.row{grid-template-columns:1fr;gap:2px}body{font-size:15px}table{font-size:14px}th,td{padding-right:7px}th:first-child{width:21%}header{gap:2px}h2{font-size:22px}}
+@media print{body{background:white;font-size:11pt}main{padding:0}h2,summary{break-after:avoid}tr,.row{break-inside:avoid}details>*{display:block}details::details-content{content-visibility:visible}}
+</style>
+</head>
+<body><main>
+<header><b>RESEARCH AGENT　 /　 同题复核　 {{ decision }}</b><span>资料截止 {{ corpus.cutoff }}　 ·　 {{ corpus.chapters }} 章　 {{ corpus.evidence }} 条证据　 {{ corpus.citations }} 个引用</span></header>
+<h1>{{ b.question }}</h1>
+<p class="lead">{{ c.judgment }}</p>
+<p class="intro">专题复核从 {{ delta.records[0] }} 条观察扩至 {{ delta.records[1] }} 条，独立来源组从 {{ delta.independent_groups[0] }} 组变为 {{ delta.independent_groups[1] }} 组。{% if b.preferred == none and c.preferred == none %}两稿都保留竞争性解释。{{ c.gap }}{% elif b.preferred == c.preferred %}两稿倾向相同的解释。{% else %}两稿对解释的选择存在变化。{% endif %}</p>
+{% if notes %}
+<article><h2><b class="idx">01</b>原稿已经说了什么，新稿增加了什么</h2>
+<p class="minor">{{ notes.reviewer }}　 ·　 针对本题的文本评审</p>
+{% for key, label in layers.items() %}<div class="row"><strong>{{ label }}</strong><p>{{ notes.layers[key] }}</p></div>{% endfor %}
+<details><summary>查看 A 稿原文摘录</summary>{% for excerpt in notes.excerpts %}<blockquote>{{ excerpt }}</blockquote>{% endfor %}</details>
+</article>
+{% endif %}
+<article><h2><b class="idx">{{ '02' if notes else '01' }}</b>哪种观察能区分这些解释</h2>
+{% for key,h in b.hypotheses.items() %}<div class="row"><strong>{{ key }}</strong><p>{{ h.claim }}{{ h.prediction }}</p></div>{% endfor %}
+<p class="minor">下表列出作者对每项证据的判断。点击引用编号查看原始来源，展开行内说明可查章节和出处。</p>
+<table class="facts"><thead><tr><th scope="col">归属</th><th scope="col">可复核的观察</th>{% for key in b.hypotheses %}<th scope="col">{{ key }}</th>{% endfor %}</tr></thead>
+<tbody>
+{% for f in c.facts %}<tr><th scope="row">{{ 'B 与 C' if f in b.facts else 'C 增补' }}<br><a href="{{ f.url }}" rel="noreferrer">[{{ f.citation }}]</a></th>
+<td>{{ f.finding }}<details><summary>出处与限制</summary><p>{{ f.chapter }} · {{ f.evidence }} · {{ f.tier }} 级<br>{{ f.locator }}</p>{% for item in f.limitations %}<p>{{ item }}</p>{% endfor %}</details></td>
+{% for key in b.hypotheses %}<td>{{ effects[f.effects[key]] }}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table>
+<p class="minor">以上观察来自同一份归档资料。原稿正文已引用的编号为 {{ A.already_cited|join('、') or '无' }}。</p></article>
+<article><h2><b class="idx">{{ '03' if notes else '02' }}</b>用什么条件改变决定</h2>
+<p>{{ c.comparison }}</p>
+<div class="row"><strong>C 稿的行动建议</strong><p>{{ c.action }}</p></div>
+<div class="row"><strong>改判条件</strong><p>{{ c.change_if }}</p></div>
+<details><summary>对读 B 稿的判断与建议</summary><p>{{ b.judgment }}</p><p>{{ b.comparison }}</p><p>{{ b.get('gap','') }}</p><p>{{ b.action }}</p><p>{{ b.change_if }}</p></details>
+</article>
+<article><h2><b class="idx">{{ '04' if notes else '03' }}</b>这次对照能说明什么</h2>
+<p>{{ corpus.topic }}</p>
+<p>固定题目、资料截止日、章节来源、证据记录和引用映射。A 为原报告。B 从存档中选取材料重写专题分析。C 保留 B 的观察和评价，调整纳入复核的材料范围。观察条数变动 {{ delta.record_increase_pct }}%。</p>
+<p>{{ delta.interpretation }}{% if not B.usage or not C.usage %}用量数据不完整，未测算 Token 或费用变化。{% endif %}</p>
+<p class="minor">B 与 C 通过严格质检，分别保留 {{ B.warnings }} 项与 {{ C.warnings }} 项提示。自动检查覆盖记录、引用和文件一致性，仍需复核证据含义与研究判断。</p>
+</article>
+<footer><span>研究复核记录　 /　 v2.5</span><span>资料快照　 {{ corpus.digest[:16] }}</span></footer>
+</main></body></html>

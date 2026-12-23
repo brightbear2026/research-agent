@@ -1,0 +1,87 @@
+<!doctype html>
+{{ marker|safe }}
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>专题跟踪与证据复核 · 研究档案</title>
+<style>
+:root{color-scheme:light;--ink:#162a33;--muted:#51626a;--sea:#006658;--rust:#95380d;--line:#cdd6d5}
+*{box-sizing:border-box}body{margin:0 auto;padding:30px 5vw 84px;max-width:1320px;font:16px/1.8 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:#fcfcf9;overflow-wrap:anywhere}
+h1,h2,h3,p{margin:0 0 .65em}h1,h2{font-family:Georgia,"Songti SC","Source Han Serif SC",serif;line-height:1.25}
+h1{font-size:clamp(32px,4.7vw,58px);letter-spacing:.02em;margin-top:34px}h2{font-size:28px}h3{font-size:17px}
+a{color:var(--sea);text-decoration-thickness:1px;text-underline-offset:4px}a:hover{color:var(--rust)}
+header,main>section{border-top:2px solid var(--ink);padding:20px 0}header{border-width:4px}
+.eyebrow,small,.meta,time,aside{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}.eyebrow{letter-spacing:.14em}
+.stats{display:flex;gap:10px 26px;flex-wrap:wrap;margin:15px 0}.stats b{font:32px Georgia,serif;margin-right:5px}
+nav{display:flex;gap:14px 24px;flex-wrap:wrap;align-items:center;margin-top:25px}nav a{font-weight:600}
+input{font:inherit;color:inherit;border:0;border-bottom:1px solid var(--muted);padding:6px;background:none;max-width:100%}
+label{margin-left:auto}summary{cursor:pointer;padding:12px 0}details{border-top:1px solid var(--line)}
+summary span{margin-left:8px}article{padding:16px 0 18px 22px;border-top:1px dotted var(--line);max-width:1000px}
+.line{display:grid;grid-template-columns:74px 1fr;gap:10px;font-size:15px;margin:10px 0}
+strong,.pos{color:var(--sea)}.neg,.pending{color:var(--rust)}.line b{font-weight:600}
+time{display:inline-block;min-width:94px}.small{font-size:14px}code{white-space:pre-wrap;line-height:1.4;font-size:13px}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:14px}th,td{vertical-align:top;border-bottom:1px solid var(--line);padding:10px 12px 10px 0}
+th{white-space:nowrap}td:last-child{text-align:right}footer{margin-top:36px}
+@media(max-width:700px){body{padding:18px 5vw 48px}article{padding-left:0}nav label{margin:0}input{width:100%}.line{grid-template-columns:1fr;gap:0}.stats b{font-size:25px}summary span{display:block;margin:0}th,td{padding-right:5px}time{min-width:0}}
+@media print{nav{display:none}article{break-inside:avoid}}
+</style>
+<header id="top">
+<div class="eyebrow">RESEARCH AGENT　/　研究档案　03</div>
+<h1>专题跟踪与证据复核</h1>
+<div class="stats"><span><b>{{ reports|length }}</b>份报告</span><span><b>{{ data.rows|length }}</b>条结构化判断</span><span><b>{{ eligible }}</b>条可回查</span><span class="pending"><b>{{ pending }}</b>项待复核</span></div>
+<p>按报告原有截止日期阅读。历史判断未经本次联网核验，章节判断展示支持、反方和正反共用证据各至多一条。<br>专题更新来自本地归档。首次导入建立基线，后续变化才进入复核记录。</p>
+<nav><a href="#review">复核记录</a>{% for t in topics %}<a href="#t{{ loop.index }}">{{ t.name }}</a>{% endfor %}<a href="#archive">档案清单</a>
+<label hidden>筛选　<input id="filter" type="search" placeholder="输入报告、判断或来源" aria-label="筛选报告、判断或来源"></label></nav>
+<div id="matches" role="status" class="meta"></div>
+</header>
+<main>
+<section id="review"><h2>复核记录</h2>
+{% if not pending %}<p>暂无待复核项。跨报告比较仅核对来源、定义、对象、地区、单位和时期均一致的数值。</p>{% endif %}
+{% for e in data.events|reverse %}
+<details class="searchable" {% if not e.note %}open{% endif %}>
+<summary><b class="{{ 'pos' if e.note else 'pending' }}">{{ e.id }}　{{ '已复核' if e.note else '待复核' }} · {{ kinds[e.kind] }}</b>　{{ e.subject }}</summary>
+<article><p class="meta">{{ e.detected }}　{% if e.slug in data.reports %}<a href="{{ data.reports[e.slug].path }}">{{ e.slug }}</a>{% else %}{{ e.slug }}{% endif %}
+{% if e.code in data.rows %}　{{ data.rows[e.code].chapter }} · {{ data.rows[e.code].kind }} · {{ data.rows[e.code].id }}{% endif %}</p>
+{% for d in e.detail %}<p>{{ d }}</p>{% endfor %}
+{% if e.note %}<p><strong>复核意见</strong>　{{ e.note }}　<small>{{ e.reviewed }}</small></p>{% else %}<aside>核实影响后，在仓库根目录执行<br><code>uv run python tools/research_memory.py review {{ e.id }} --note "填写复核依据和处理意见"</code></aside>{% endif %}</article></details>
+{% endfor %}
+</section>
+{% for t in topics %}
+<section id="t{{ loop.index }}"><h2>{{ t.name }}</h2>
+<p class="meta">{{ t.terms|join(' / ') }}　·　{{ t.reports|length }} 份报告，{{ t.count }} 条相关判断。每份报告选取最多三个章节。</p>
+{% for group in t.reports %}{% set r = data.reports[group.slug] %}
+<details class="searchable" {% if loop.first %}open{% endif %}><summary><time>{{ r.cutoff or '日期未知' }}</time><b>{{ r.title }}</b><span class="meta">{{ group.count }} 条 · {{ labels[r.status] }}</span></summary>
+<div class="small"><a href="{{ r.path }}">打开原报告</a>　{{ group.slug }}</div>
+{% for row, items in group.rows %}
+<article><div class="meta">{{ row.heading }}　/　{{ row.chapter }} · {{ row.id }}　/　{{ '观察材料' if row.kind == 'decision' else '支持材料' }}共 {{ row.groups }} 组独立来源</div>
+<h3>{{ row.text }}</h3>
+{% if row.kind == 'decision' %}
+{% for ident, option in row.hypotheses.items() %}<p>{{ ident }}　{{ option.claim }} {{ option.prediction }}</p>{% endfor %}
+<p><strong>{{ row.hypotheses[row.preferred].claim if row.preferred else '解释未决' }}</strong>　{{ row.limits|select|join(' / ') }}</p>
+<p>改判条件　{{ row.conditions }}</p><p class="meta">建议核验　{{ row.decision }}</p>
+{% elif row.conditions or row.limits or row.time %}<p class="meta">适用条件与限制　{{ [row.conditions,row.time,row.limits|join(' / ')]|select|join(' / ') }}</p>{% endif %}
+{% for item in items %}{% set s = item.source %}
+<div class="line"><b class="{{ 'pos' if item.role == '支持' else 'neg' }}">{{ item.role }}</b>
+<div>{{ item.value }}<br><small>{{ item.evidence }}　{{ s.tier }}　<a href="{{ s.url }}" rel="noreferrer">{{ s.title or s.org or s.id }}</a>　{{ item.locator }}{% if item.limits %}　{{ item.limits|join(' / ') }}{% endif %}</small></div></div>
+{% endfor %}
+{% if row.kind != 'decision' and not items|selectattr('role','equalto','反方')|list %}<p class="meta">未列出可回查的反方原文，需补查相反结果和失效条件。</p>{% endif %}
+</article>{% endfor %}</details>
+{% else %}<p>暂无可回查的相关判断。</p>{% endfor %}
+</section>
+{% endfor %}
+<section id="archive"><h2>档案清单</h2>
+<p class="meta">可回查项须有支持材料或专题观察及原文链接，且没有已识别的关联缺口。已有替代版本、质检失败或验收过期的报告保留在清单中。仅有正文的档案可通过跨报告索引检索。</p>
+<table><thead><tr><th>截止日期</th><th>报告</th><th>状态</th><th>可回查 / 总计</th></tr></thead>
+<tbody>{% for slug, r in reports %}<tr class="searchable"><td>{{ r.cutoff or '未知' }}</td><td><a href="{{ r.path }}">{{ r.title }}</a></td><td>{{ labels[r.status] }}</td><td>{{ r.eligible }} / {{ r.count }}</td></tr>{% endfor %}</tbody></table>
+</section>
+</main><footer><a href="#top">回到页首</a>　<small>本页含本地研究材料，分发前请核对内容与链接。</small></footer>
+<script>
+const field=document.getElementById('filter'), rows=[...document.querySelectorAll('.searchable')];
+field.parentElement.hidden=false;
+field.addEventListener('input',()=>{
+ const q=field.value.trim().toLowerCase();
+ for(const row of rows)row.hidden=!row.textContent.toLowerCase().includes(q);
+ document.getElementById('matches').textContent=q?'显示 '+rows.filter(r=>!r.hidden).length+' 条匹配记录，专题总数保留原值。':'';
+});
+</script>
+</html>

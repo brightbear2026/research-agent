@@ -82,6 +82,12 @@ projects/<课题slug>/
 └── sources/{bibliography.md, source_index.md}
 ```
 
+## 必答题与终检
+
+涉及决策且存在不同解释时，按 `references/analysis_review.md` 在大纲阶段登记 `analysis_plan`。综合前汇总 `data/analysis_review.json`，在 `report/_synthesis.md` 为每题放一行 `<!-- analysis:D1 -->`。依据不足可保留未决。清单类任务不必虚设假设。
+
+大纲确认前在 `sources/delivery_brief.json` 保留原有约定，补齐 `p0_questions`，例如 `{"ch01":["Q1"]}`。章节元数据的 `research_questions` 沿用题号并标 P0。正文保留回答原句，部分回答或未回答时说明缺口和决策影响。正反共用证据须分别注明适用条件。字段与例子见 `references/research_quality.md`。
+
 ## 深度旋钮
 Skill 接收 `depth=快速|标准|深度`（默认「标准」）：
 - 快速：3–5 个核心论证章节；重要结论 ≥1 个 A/B 级来源，数值声明仍须 ≥2 个独立来源；截图按需。
@@ -92,15 +98,17 @@ Skill 接收 `depth=快速|标准|深度`（默认「标准」）：
 ## 运行工具（统一前缀 `uv run python tools/xxx.py`）
 - `scaffold.py <项目名>`：建交付目录树 + 空索引。
 - `workflow_policy.py`：统一三模式、六阶段、逐章进度、有限重试与断点续跑。
+- `merge.py <项目名> --require-meta --require-synthesis --depth <档位> --title "<标题>"`：所有入口都要显式传入启动时选定的快速、标准或深度档位。组装后核对稿首的 `depth`，编辑后检查和严格终检沿用同一档位。
 - `aggregate_meta.py`：校验 schema v2、证据引用关系与数据限定字段，备份后原子聚合。
 - `claim_ledger.py`：冻结编辑前事实锚点并审计数字、日期、实体、因果、确定性和限制条件漂移。
 - `screenshot.py <manifest.csv>`：真实截图（`full`/`viewport`/`element` 区块/`pdf` 指定页）+ 写 `figures.csv`。
 - `diagram_assets.py <diagram_manifest.csv>`：校验 Diagram Design 静态 HTML，导出 PNG，并合并写 `figures.csv`。
-- `render_html.py <md> <out.html>`：渲染自包含 HTML。
+- `render_html.py <md> <out.html>`：渲染项目 HTML，保留本地图片路径。
+- `export_report.py <项目名> <分发版.html>`：终检后另存内嵌图片的离线版。
 - `evidence.py`：生成证据/争议矩阵 + 资料缺口。
-- `qc.py --root <项目名> [--strict]`：链接、引用、截图、格式与可读性质检；最终交付必须使用 `--strict`。核心检查 `exit 0` 即可交付；死链/链接警告/来源时效/段落级数值来源/文献存在性等 advisory 项不阻断，写入 `data/qc_debt.json`（再用 `workflow_policy.py record-debt` 记入状态机）异步收尾。死链永不阻断——失效链接记录在 debt 清单中；有无归档不能判定来源真伪或引用是否有效。
+- `qc.py --root <项目名> [--strict]`：链接、引用、截图、格式与可读性质检；最终交付必须使用 `--strict`。终检深度与组装稿一致，终检后运行 `workflow_policy.py advance` 核验交付文件，返回 `completed` 才能交付。退出码 5 的处理及用量登记见 `references/report_delivery.md`。非阻断项自动写入 `data/qc_debt.json`。死链永不阻断——失效链接记录在 debt 清单中；有无归档不能判定来源真伪或引用是否有效。
 - `paper_enrich.py --root <项目名>`：验证 `paper_list.csv` 文献存在性并回填规范元数据（Crossref/arXiv/S2），产出 `data/paper_list_enriched.csv` 与 `data/paper_verification.json`，供 `qc.py` 生成 advisory。
-- `check_env.py`：从已安装 Playwright 包读取所需 Chromium build，并检查浏览器是否存在。
+- `check_env.py` 检查浏览器安装，并实际导出 PNG。若出现 `MachPortRendezvousServer` 和 `Permission denied (1100)`，记录 macOS 进程注册被拒的原因，避免在同一受限环境反复重装或重试。日常回归可用 `uv run python -m tests core`，明确披露未验收浏览器。允许启动浏览器的环境可运行 `uv run python -m tests browser` 复核。完整测试使用 `uv run python -m tests`。
 - `charts.py`：生成图表到 `images/`。
 
 ## 默认与禁忌
@@ -108,4 +116,4 @@ Skill 接收 `depth=快速|标准|深度`（默认「标准」）：
 - **模型分级**（宿主支持子代理选模型时）：阶段二广泛调研等检索密集型子代理可用轻量模型，阶段四分章深研与总编辑保持主力模型——检索候选发现对推理深度要求低，写作与证据研判不掉档。
 - 所有「目前/当前/最新」等须标**明确日期**；标注**数据截止日期**与**访问日期**。
 - 禁用无证据套话：「众所周知 / 毫无疑问 / 必将 / 彻底改变 / 颠覆一切 / 市场前景无限 / 具有重大意义」。
-- **新课题独立调研，不前置参考 `projects/` 下其他课题的历史报告**：每次 `/deep-research` 从课题本身的研究问题/关键词出发；既有课题报告仅作交付归档，不作为新课题的背景输入（除非用户明确要求引用）。
+- 新课题独立调研。先界定当前的研究问题、适用对象、版本、统计时期和改判条件。默认不读其他课题、知识地图、专题订阅和旧的 `sources/prior_research.md`。只有用户要求查档或延续研究时，才在独立初判后按 `references/research_memory.md` 查指定范围的来源。逐项判断问题、取样、产品版本和口径是否变化。过往判断仅作为待核假设，事实回到当前有效的原始资料。历史复盘任务允许直接查档。报告交付后的同题评测见 `references/benchmark.md`。

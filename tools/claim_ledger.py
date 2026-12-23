@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -11,10 +12,15 @@ from pathlib import Path
 from typing import Any
 
 
-LEDGER_VERSION = 1
-NUMBER_RE = re.compile(
+LEDGER_VERSION = 2
+# Only used to verify a v1 ledger against its original assembled Markdown.
+_V1_NUMBER_RE = re.compile(
     r"(?<![A-Za-z0-9])[-+]?\d{1,3}(?:,\d{3})*(?:\.\d+)?(?:人民币|亿美元|亿元|万元|美元|%|％|万|亿|兆|倍|个|项|家|年|月|日|元|GB|TB|PB|MW|GW)?"
     r"|(?<![A-Za-z0-9])[-+]?\d+(?:\.\d+)?(?:人民币|亿美元|亿元|万元|美元|%|％|万|亿|兆|倍|个|项|家|年|月|日|元|GB|TB|PB|MW|GW)"
+)
+NUMBER_RE = re.compile(
+    r"(?<![A-Za-z0-9])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
+    r"(?:人民币|亿美元|亿元|万元|美元|%|％|万|亿|兆|倍|个|项|家|年|月|日|元|GB|TB|PB|MW|GW)?"
 )
 DATE_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?:[-/.年](?:0?[1-9]|1[0-2]))?(?:[-/.月](?:0?[1-9]|[12]\d|3[01]))?日?")
 LATIN_ENTITY_RE = re.compile(r"\b(?:[A-Z]{2,}[A-Z0-9.+-]*|[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3})\b")
@@ -38,9 +44,9 @@ def _normal_number(token: str) -> str:
     return token.replace(",", "").replace("％", "%")
 
 
-def extract_anchors(text: str) -> dict[str, list[str] | dict[str, int]]:
+def extract_anchors(text: str, *, number_re: re.Pattern = NUMBER_RE) -> dict[str, list[str] | dict[str, int]]:
     clean = _clean_markdown(text)
-    numbers = sorted({_normal_number(match.group(0)) for match in NUMBER_RE.finditer(clean)})
+    numbers = sorted({_normal_number(match.group(0)) for match in number_re.finditer(clean)})
     dates = sorted({match.group(0).replace("/", "-").replace(".", "-") for match in DATE_RE.finditer(clean)})
     entities = {match.group(0).strip() for match in LATIN_ENTITY_RE.finditer(clean)}
     entities.update(match.group(0).strip() for match in CHINESE_ENTITY_RE.finditer(clean))
@@ -55,6 +61,68 @@ def extract_anchors(text: str) -> dict[str, list[str] | dict[str, int]]:
         "causal_terms": causal,
         "limitation_terms": limitations,
     }
+
+
+def _bindings(text: str, *, known: dict | None = None) -> dict[str, list[list[str]]]:
+    """Keep numbers and references in order within a stable sentence or table row.
+
+    Mask only values, never the surrounding subjects or predicates. Whole-sentence
+    moves and copy edits are allowed. No inference about a rewritten sentence.
+    """
+    clean = _clean_markdown(text)
+    clean = re.split(r"(?m)^#{1,3}\s+(?:参考文献|参考资料)\s*$", clean, maxsplit=1)[0]
+    # The project accepts both 结论[1]。 and 结论。[1].
+    clean = re.sub(r"([。！？])([ \t]*(?:\[\d{1,4}\][ \t]*)+)", r"\2\1", clean)
+    result: dict[str, list[list[str]]] = {}
+    for sentence in re.split(r"[。！？\n]+", clean):
+        if not sentence.strip() or sentence.lstrip().startswith("#"):
+            continue
+        values: list[str] = []
+
+        def number(m: re.Match) -> str:
+            values.append(_normal_number(m[0]))
+            return "〈数〉"
+
+        def citation(m: re.Match) -> str:
+            values.append(m[0])
+            return "〈引〉"
+
+        # Process each intervening text segment before its citation so that
+        # references can't be misread as measurements.
+        chunks = re.split(r"(\[\d{1,4}\])", sentence.replace("**", ""))
+        skeleton = "".join(CITATION_RE.sub(citation, part) if i % 2 else NUMBER_RE.sub(number, part)
+                           for i, part in enumerate(chunks))
+        key = re.sub(r"\s+", "", skeleton)
+        if values and re.search(r"[a-zA-Z\u4e00-\u9fff]", key.replace("〈数〉", "").replace("〈引〉", "")):
+            result.setdefault(key, []).append(values)
+            # Avoid reporting the same numeric change again as a clause change.
+            if known is not None and key in known:
+                continue
+            # A subject swap within one sentence can change the sentence key.
+            # Also compare the ordered values for each distinct named clause.
+            clauses = re.split(r"[，；]", CITATION_RE.sub("", sentence.replace("**", "")))
+            if len(clauses) > 1:
+                labels = [re.sub(r"\s+", "", NUMBER_RE.sub("〈数〉", part)) for part in clauses]
+                pairs = [(label, [_normal_number(m[0]) for m in NUMBER_RE.finditer(part)])
+                         for part, label in zip(clauses, labels) if "〈数〉" in label]
+                if len(pairs) >= 2 and len(set(labels)) == len(labels):
+                    ordered = [n for _, nums in sorted(pairs) for n in nums]
+                    result.setdefault("分句·" + "，".join(sorted(labels)), []).append(ordered)
+    return result
+
+
+def audit_baseline(ledger: dict, text: str) -> dict:
+    """Never read paths supplied by an old ledger. Use the caller's local baseline."""
+    version = ledger.get("ledger_version")
+    if version == 1:
+        if extract_anchors(text, number_re=_V1_NUMBER_RE) != ledger.get("baseline_anchors"):
+            raise ValueError("旧声明账本与组装稿不一致，请从原稿重新核实")
+        return {**ledger, "baseline_anchors": extract_anchors(text), "bindings": _bindings(text)}
+    if version != LEDGER_VERSION or ledger.get("baseline_digest") != hashlib.sha256(text.encode()).hexdigest():
+        raise ValueError("声明账本与组装稿版本不一致，请核实编辑基线")
+    if ledger.get("bindings") != _bindings(text) or ledger.get("baseline_anchors") != extract_anchors(text):
+        raise ValueError("声明账本的逐句对应关系或事实锚点与组装稿不一致")
+    return ledger
 
 
 def _citation_contexts(text: str) -> list[dict[str, Any]]:
@@ -107,6 +175,8 @@ def build_ledger(baseline_text: str, chapters: Any, baseline_path: str = "") -> 
     return {
         "ledger_version": LEDGER_VERSION,
         "baseline_path": baseline_path,
+        "baseline_digest": hashlib.sha256(baseline_text.encode()).hexdigest(),
+        "bindings": _bindings(baseline_text),
         "baseline_anchors": extract_anchors(baseline_text),
         "citation_contexts": _citation_contexts(baseline_text),
         "claims": _meta_claims(chapters),
@@ -132,6 +202,18 @@ def audit_text(final_text: str, ledger: dict[str, Any]) -> dict[str, list[str]]:
             errors.append(f"编辑阶段引入组装稿不存在的{label}：{introduced[:20]}")
         if removed:
             warnings.append(f"编辑阶段删除了{label}锚点：{removed[:20]}")
+
+    frozen = ledger.get("bindings")
+    if isinstance(frozen, dict):
+        for key, values in _bindings(final_text, known=frozen).items():
+            if key not in frozen:
+                continue
+            old_values = {tuple(row) for row in frozen[key]}
+            for row in values:
+                if tuple(row) not in old_values:
+                    errors.append(f"原句数字或引用对应关系变化：{key[:96]}，原值 {frozen[key][:3]}，终稿 {row}")
+    else:
+        warnings.append("旧账本缺少逐句对应关系，请结合组装稿复核")
 
     for key, label in (("certainty_terms", "确定性表述"), ("causal_terms", "因果表述")):
         old = _counter(baseline.get(key, {}))
@@ -163,6 +245,7 @@ def main() -> int:
     audit = sub.add_parser("audit", help="用账本审计终稿")
     audit.add_argument("--ledger", required=True)
     audit.add_argument("--final", required=True)
+    audit.add_argument("--baseline", help="旧账本升级复核时指定原组装稿")
     args = parser.parse_args()
 
     try:
@@ -178,6 +261,12 @@ def main() -> int:
             print(f"✓ 声明账本已生成：{args.out}（{len(ledger['claims'])} 条声明）")
             return 0
         ledger = json.loads(Path(args.ledger).read_text(encoding="utf-8"))
+        if not isinstance(ledger, dict):
+            raise ValueError("声明账本格式错误")
+        if args.baseline:
+            ledger = audit_baseline(ledger, Path(args.baseline).read_text(encoding="utf-8"))
+        elif ledger.get("ledger_version") == 1:
+            raise ValueError("旧账本请用 --baseline 指定原组装稿")
         result = audit_text(Path(args.final).read_text(encoding="utf-8"), ledger)
     except (OSError, json.JSONDecodeError, ValueError) as exc:
         print(f"✗ 声明账本处理失败：{exc}", file=sys.stderr)
