@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "深度研究代理",
+    "description": "注册 deep-research 技能：一套有证据支撑的研究流程——澄清问题、广泛调研、论证地图与大纲、分章取证并维护声明账本，再组装并质量检查 Markdown + HTML 报告，交付引用、图表、截图与证据矩阵。提出系统的行业、公司、技术或政策研究课题后，技能会把插件自带的 research-agent 工具集复制到当前工作区的 .research-agent/，并在那里执行六阶段流程。需要 uv、Python 3.13+ 与 Playwright Chromium；检索和首次安装组件需要联网。只新增一个技能，不添加工具、命令或面板；停用本插件即移除。",
+    "detail": "docs/DETAIL.zh.md"
+  }
+}

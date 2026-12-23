@@ -1,0 +1,4 @@
+# DSH bundle patch: insert the research-agent skill provider.
+- insert:
+    - id: dsh-research-agent
+      name: 'dsh-research-agent'

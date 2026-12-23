@@ -1,0 +1,77 @@
+{
+  "name": "dsh-research-agent",
+  "version": "3.2.0",
+  "description": "DeepSeek Harness bundle that registers the deep-research skill and ships the research-agent workflow and toolchain.",
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "skill",
+    "deep-research",
+    "research",
+    "report",
+    "evidence"
+  ],
+  "license": "MIT",
+  "author": {
+    "name": "brightbear2026",
+    "url": "https://github.com/brightbear2026"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/brightbear2026/research-agent.git"
+  },
+  "homepage": "https://github.com/brightbear2026/research-agent#readme",
+  "bugs": {
+    "url": "https://github.com/brightbear2026/research-agent/issues"
+  },
+  "engines": {
+    "dsh": "^0.3.0-rc.4"
+  },
+  "exports": {
+    ".": "./index.mjs",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.mjs",
+    "cordis.patch.yml",
+    "dsh/",
+    "locale/",
+    "icon.svg",
+    "screenshots.json",
+    "assets/",
+    "docs/",
+    "tools/",
+    "templates/",
+    "references/",
+    "config/",
+    ".claude/",
+    ".codex/",
+    ".agents/",
+    ".dsh/",
+    "examples/",
+    "tests/",
+    "CLAUDE.md",
+    "SKILL.md",
+    "README.md",
+    "README.en.md",
+    "CHANGELOG.md",
+    "pyproject.toml",
+    "uv.lock",
+    "LICENSE",
+    "!**/__pycache__/**",
+    "!**/*.pyc",
+    "!**/*.pyo",
+    "!**/.DS_Store"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
