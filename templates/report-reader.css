@@ -37,9 +37,9 @@ button[aria-pressed="true"] {color:var(--teal);text-decoration:underline;text-un
 #filter::placeholder {color:var(--sub)}
 .group-head {display:flex;align-items:start;gap:3px}
 .group-head a {display:flex;gap:10px;padding:10px 0;flex:1}
-.group-head a span:first-child:not(:only-child) {font:500 13px/1.7 ui-monospace,monospace;color:var(--teal)}
-.group-head a span:last-child {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.group-head a:is(:hover,:focus-visible) span:last-child,.searching .group-head a span:last-child {display:block}
+.group-head a span:first-child:not(:only-child) {flex:none;white-space:nowrap;font:500 13px/1.7 ui-monospace,monospace;color:var(--teal)}
+.group-head a span:last-child {min-width:0;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.group-head a:is(:hover,:focus-visible) span:last-child,.searching .group-head a span:last-child {min-width:0;text-wrap:balance;display:block}
 .fold {flex:0 0 26px}
 .fold:before {content:"";display:inline-block;width:7px;height:7px;border:1px solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin-bottom:2px}
 .fold[aria-expanded="true"]:before {transform:rotate(45deg)}

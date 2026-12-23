@@ -35,4 +35,5 @@ jobs:
           path: |
             ${{ runner.temp }}/public-demo/report.png
             ${{ runner.temp }}/public-demo/citation.png
+            ${{ runner.temp }}/public-demo/chapter.png
           retention-days: 7

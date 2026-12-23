@@ -45,9 +45,9 @@ button[aria-pressed="true"] {color:var(--teal);text-decoration:underline;text-un
 #filter::placeholder {color:var(--sub)}
 .group-head {display:flex;align-items:start;gap:3px}
 .group-head a {display:flex;gap:10px;padding:10px 0;flex:1}
-.group-head a span:first-child:not(:only-child) {font:500 13px/1.7 ui-monospace,monospace;color:var(--teal)}
-.group-head a span:last-child {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.group-head a:is(:hover,:focus-visible) span:last-child,.searching .group-head a span:last-child {display:block}
+.group-head a span:first-child:not(:only-child) {flex:none;white-space:nowrap;font:500 13px/1.7 ui-monospace,monospace;color:var(--teal)}
+.group-head a span:last-child {min-width:0;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.group-head a:is(:hover,:focus-visible) span:last-child,.searching .group-head a span:last-child {min-width:0;text-wrap:balance;display:block}
 .fold {flex:0 0 26px}
 .fold:before {content:"";display:inline-block;width:7px;height:7px;border:1px solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin-bottom:2px}
 .fold[aria-expanded="true"]:before {transform:rotate(45deg)}
@@ -239,10 +239,10 @@ dialog.reference {width:min(580px,92vw)}
     </section>
     <section class="group">
       <div class="group-head">
-        <a href="#sec-2" title="第 1 章 自动关单之后发生了什么">
-<span>01</span><span>自动关单之后发生了什么</span>
+        <a href="#sec-2" title="第 1 章 关单之后的返工">
+<span>01</span><span>关单之后的返工</span>
         </a>
-<button class="fold" aria-expanded="true" aria-label="展开或收起自动关单之后发生了什么" aria-controls="list-sec-2"></button>      </div>
+<button class="fold" aria-expanded="true" aria-label="展开或收起关单之后的返工" aria-controls="list-sec-2"></button>      </div>
       <div class="sub" id="list-sec-2">
 <a class="level-2" href="#sec-3">本章结论</a>
 <a class="level-2" href="#sec-4">追踪同一批工单</a>
@@ -265,10 +265,10 @@ dialog.reference {width:min(580px,92vw)}
     </section>
     <section class="group">
       <div class="group-head">
-        <a href="#sec-12" title="第 3 章 哪些结果会改变排班建议">
-<span>03</span><span>哪些结果会改变排班建议</span>
+        <a href="#sec-12" title="第 3 章 何时可以调整排班">
+<span>03</span><span>何时可以调整排班</span>
         </a>
-<button class="fold" aria-expanded="true" aria-label="展开或收起哪些结果会改变排班建议" aria-controls="list-sec-12"></button>      </div>
+<button class="fold" aria-expanded="true" aria-label="展开或收起何时可以调整排班" aria-controls="list-sec-12"></button>      </div>
       <div class="sub" id="list-sec-12">
 <a class="level-2" href="#sec-13">两种解释如何区分</a>
 <a class="level-2" href="#sec-14">证据边界</a>
@@ -325,7 +325,7 @@ dialog.reference {width:min(580px,92vw)}
 </table></div>
 <p class="line action"><strong>建议行动</strong> 下轮试点按小时记录入站量、重开量和等待时间，先比较最忙的两个时段。</p>
 <p class="line limit"><strong>证据边界</strong> 这是一个可复算的模拟案例。两张表描述同一批工单，不能据此推断任何在售产品的实际表现。</p>
-<h1 id="sec-2">第 1 章 自动关单之后发生了什么</h1><nav class="chapter-links" aria-label="章内速读"><a href="#sec-5">证据边界</a><a href="#sec-6">对决策的含义</a><a href="#sec-7">下一章</a></nav>
+<h1 id="sec-2">第 1 章 关单之后的返工</h1><nav class="chapter-links" aria-label="章内速读"><a href="#sec-5">证据边界</a><a href="#sec-6">对决策的含义</a><a href="#sec-7">下一章</a></nav>
 <h2 id="sec-3" class="landmark">本章结论</h2>
 <p><span class="tag tag-judge">研究判断</span>首次关单衡量的是系统执行了多少次关闭操作。把观察窗口延长到七天，可以看出哪些工单又回到了人工队列。</p>
 <h2 id="sec-4">追踪同一批工单</h2>
@@ -407,7 +407,7 @@ dialog.reference {width:min(580px,92vw)}
 <p>工时记录没有区分工作日、周末和高峰时段，也没有排队时长。总量下降时，最忙时段的人手仍可能紧张。</p>
 <h2 id="sec-11" class="landmark">对决策的含义</h2>
 <p>先用节省的工时处理积压。在高峰时段单独测算所需坐席，再决定排班是否调整。</p>
-<h1 id="sec-12">第 3 章 哪些结果会改变排班建议</h1><nav class="chapter-links" aria-label="章内速读"><a href="#sec-14">证据边界</a><a href="#sec-15">对决策的含义</a></nav>
+<h1 id="sec-12">第 3 章 何时可以调整排班</h1><nav class="chapter-links" aria-label="章内速读"><a href="#sec-14">证据边界</a><a href="#sec-15">对决策的含义</a></nav>
 <h2 id="sec-13">两种解释如何区分</h2>
 <div class="table-wrap" tabindex="0" role="region" aria-label="数据表"><table>
 <thead>
@@ -652,7 +652,14 @@ if (canPreview) {
       const note = document.createElement('div');
       const copy = cleanClone(ref);
       all('button', copy).forEach(btn => btn.remove());
-      all('a', copy).forEach(a => {a.target = '_blank'; a.rel = 'noopener noreferrer';});
+      all('a', copy).forEach(a => {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        if (/^https?:$/.test(a.protocol) && a.textContent.trim() === a.getAttribute('href')) {
+          a.title = a.href;
+          a.textContent = '查看原文 · ' + a.hostname;
+        }
+      });
       note.append(...copy.childNodes);
       const jump = document.createElement('a');
       jump.href = link.hash;

@@ -15,7 +15,7 @@ MD = DEMO / "report/research_report.md"
 
 
 def capture_demo(folder: Path):
-    """Recreate the two README screenshots from public, simulated inputs only."""
+    """Recreate the public screenshots from public, simulated inputs only."""
     from playwright.sync_api import sync_playwright, expect
     from tools.browser_runtime import launch_chromium
 
@@ -31,18 +31,34 @@ def capture_demo(folder: Path):
             page.wait_for_selector("body.ready")
             page.evaluate("document.fonts.ready")
             expect(page.locator(".metric-table tbody tr")).to_have_count(3)
-            page.screenshot(path=folder / "report.png", animations="disabled")
+            assert page.locator(".group-head a span:first-child:not(:only-child)").evaluate_all(
+                "nodes => nodes.length === 3 && nodes.every(n => n.offsetHeight < 30)"
+            ), "章节编号不应折行"
+            bottom = page.locator(".metric-table").evaluate("t => t.getBoundingClientRect().bottom")
+            page.screenshot(path=folder / "report.png", animations="disabled",
+                            clip={"x": 0, "y": 0, "width": 1180, "height": bottom + 22})
             ref = page.locator(".metric-table .cite a").last
             ref.click()
             expect(page.locator("#viewer")).to_be_visible()
             expect(page.locator("#content")).to_contain_text("人工工时对照表")
             expect(page.locator("#content a").first).to_have_attribute(
                 "href", "https://github.com/brightbear2026/research-agent/blob/main/examples/helpdesk/data/hours.csv")
+            expect(page.locator("#content a").first).to_have_text("查看原文 · github.com")
+            box = page.locator("#viewer").bounding_box()
             page.screenshot(path=folder / "citation.png", animations="disabled",
-                            clip={"x": 175, "y": 172, "width": 830, "height": 526})
+                            clip={"x": box["x"] - 40, "y": box["y"] - 36,
+                                  "width": box["width"] + 80, "height": box["height"] + 72})
             page.keyboard.press("Escape")
             expect(page.locator("#viewer")).not_to_be_visible()
             expect(ref).to_be_focused()
+            page.locator("#theme").click()
+            expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+            page.locator("#outline .group-head a").filter(has_text="节省的时间").click()
+            expect(page.locator("#outline a[aria-current]")).to_contain_text("节省的时间去了哪里")
+            bottom = page.locator(".expand").last.evaluate("t => t.getBoundingClientRect().bottom")
+            page.screenshot(path=folder / "chapter.png", animations="disabled",
+                            clip={"x": 0, "y": 0, "width": 1180, "height": bottom + 10})
+            page.locator("#theme").click()
             page.locator("#filter").fill("人工投入")
             page.locator("#outline .sub a:visible").filter(has_text="按同一口径计算人工投入").click()
             expect(page.locator("h2", has_text="按同一口径计算人工投入")).to_be_in_viewport()
@@ -88,7 +104,7 @@ class PublicDemoTests(unittest.TestCase):
     def test_desktop_citation_outline_table_and_mobile(self):
         with tempfile.TemporaryDirectory() as tmp:
             capture_demo(Path(tmp))
-            for img in ("report.png", "citation.png"):
+            for img in ("report.png", "citation.png", "chapter.png"):
                 self.assertGreater((Path(tmp) / img).stat().st_size, 10000)
 
 

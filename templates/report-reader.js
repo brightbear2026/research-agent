@@ -197,7 +197,14 @@ if (canPreview) {
       const note = document.createElement('div');
       const copy = cleanClone(ref);
       all('button', copy).forEach(btn => btn.remove());
-      all('a', copy).forEach(a => {a.target = '_blank'; a.rel = 'noopener noreferrer';});
+      all('a', copy).forEach(a => {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        if (/^https?:$/.test(a.protocol) && a.textContent.trim() === a.getAttribute('href')) {
+          a.title = a.href;
+          a.textContent = '查看原文 · ' + a.hostname;
+        }
+      });
       note.append(...copy.childNodes);
       const jump = document.createElement('a');
       jump.href = link.hash;
