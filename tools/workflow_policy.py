@@ -15,10 +15,12 @@ from typing import Any
 import yaml
 
 if __package__:
+    from . import terminology
     from .analysis_review import validate_plan
     from .delivery import acceptance
     from .research_quality import planned_questions
 else:
+    import terminology
     from analysis_review import validate_plan
     from delivery import acceptance
     from research_quality import planned_questions
@@ -176,6 +178,11 @@ def advance_state(
             if "p0_questions" in brief:
                 planned_questions(brief["p0_questions"])
                 updated["outline_p0_questions"] = brief["p0_questions"]
+        term_check = terminology.check(root, [])
+        for warning in term_check.warnings:
+            print(f"术语待核：{warning}", file=sys.stderr)
+        if term_check.errors:
+            raise ValueError("分章前请核对术语表：" + "；".join(term_check.errors))
     if mode != "plan" and phase == policy["stop_after"]:
         if root is None:
             return state, "qc_required"

@@ -45,6 +45,7 @@ uv run python tools/check_env.py
 在 `<work>` 中读取并严格遵循：
 
 - `CLAUDE.md`（研究约定、红线、交付契约）
+- `references/terminology.md`（按本课题语境核对专业术语，使用 `data/glossary.md` 统一摘要、正文和图表）
 - `references/report_delivery.md`
 - `.claude/commands/deep-research.md`（六阶段流程、确认点、各阶段产物）
 
@@ -61,6 +62,8 @@ uv run python tools/check_env.py
 | 读写文件、执行命令 | `read` / `write` / `edit` / `bash`（Windows 用 `pwsh`） |
 
 宿主没有子代理能力时，按单执行者模式逐章执行同一研究卡，契约见 `<work>/.codex/skills/deep-research-work/SKILL.md`；不要把章节压缩成摘要。无人值守时沿用启动约定；需要人工确认的模式保存进度等待确认。缺少联网、执行或文件权限时说明受影响的活动和产物。
+
+组装前运行 `uv run python tools/terminology.py --root projects/<slug> --drafts`，按原文复核不同译法。优先修正草稿和对应元数据，保留引文、代码与产品原名。
 
 ## 4. 交付前
 
