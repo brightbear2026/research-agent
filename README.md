@@ -2,7 +2,7 @@
 
 **把一个研究问题做成一份能追到原文、经得起追问的报告。**
 
-[English](README.en.md) · [在线读样稿](examples/helpdesk/report/research_report.md) · [下载 HTML 样稿](examples/helpdesk/report/research_report.html?raw=true) · [快速开始](#快速开始) · [使用指南](docs/guide.md) · [更新记录](CHANGELOG.md)
+[English](README.en.md) · [下载正式版](https://github.com/brightbear2026/research-agent/releases/latest) · [在线读样稿](examples/helpdesk/report/research_report.md) · [下载 HTML 样稿](examples/helpdesk/report/research_report.html?raw=true) · [快速开始](#快速开始) · [使用指南](docs/guide.md) · [更新记录](CHANGELOG.md)
 
 [![CI](https://github.com/brightbear2026/research-agent/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/brightbear2026/research-agent/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-286252)](LICENSE)

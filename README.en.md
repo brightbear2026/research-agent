@@ -2,7 +2,7 @@
 
 **Research reports with a visible trail from the decision to the source.**
 
-[中文](README.md) · [Read the sample](examples/helpdesk/report/research_report.md) · [Download the interactive report](examples/helpdesk/report/research_report.html?raw=true) · [CI](https://github.com/brightbear2026/research-agent/actions/workflows/ci.yml)
+[中文](README.md) · [Latest release](https://github.com/brightbear2026/research-agent/releases/latest) · [Read the sample](examples/helpdesk/report/research_report.md) · [Download the interactive report](examples/helpdesk/report/research_report.html?raw=true) · [CI](https://github.com/brightbear2026/research-agent/actions/workflows/ci.yml)
 
 Open this repository in Claude Code, Codex or Hermes. Your agent finds sources, compares explanations and writes the report. The Python tools assemble chapters, check citations and generate Markdown, interactive HTML and an evidence matrix. The default report language is Chinese.
 

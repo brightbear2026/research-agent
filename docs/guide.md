@@ -94,3 +94,13 @@ node tools/search_research.cjs 试点 --kind claim --quality pass --brief
 | `uv run python -m tests.test_public_demo --out deliverables/screenshots` | 重新截取公开示例的首页、引用弹窗和深色章节 |
 
 问题反馈请附操作系统、宿主、Python 版本、失败命令和去除敏感信息的报错。请勿上传私人课题、密钥、原始日志或内部网页截图。
+
+## 维护者发布正式版
+
+普通合并只更新主分支。[正式版下载页](https://github.com/brightbear2026/research-agent/releases/latest)由新建的稳定版标签触发更新。
+
+1. 在同一个 PR 中更新 `pyproject.toml`、`package.json`、`SKILL.md` 和 `uv.lock`。在 `CHANGELOG.md` 最上方加上形如 `## X.Y.Z · YYYY-MM-DD` 的标题及更新说明，使用实际版本号和日期。
+2. 合并并确认测试通过后，为已合入 `main` 的目标提交创建并推送 `vX.Y.Z` 标签。分支和预发布标签（如 `vX.Y.Z-beta.1`）不会发布正式版。
+3. [CI](../.github/workflows/ci.yml) 重新测试并检查版本及更新说明。成功后从标签对应的 Git 提交生成 ZIP 与 SHA256 校验文件，创建 GitHub Release。发布步骤不覆盖已有版本。核对 Latest 指向的版本和附件。
+
+下载 ZIP 与同名的 `.sha256` 文件后，可在下载目录运行 `shasum -a 256 -c research-agent-X.Y.Z.zip.sha256`，将 X.Y.Z 换成实际版本号。
