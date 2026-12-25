@@ -10,8 +10,12 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    outputs:
+      release_tag: ${{ steps.package.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ github.ref_type == 'tag' && '0' || '1' }}
       - uses: astral-sh/setup-uv@v6
         with:
           version: "latest"
@@ -37,3 +41,46 @@ jobs:
             ${{ runner.temp }}/public-demo/citation.png
             ${{ runner.temp }}/public-demo/chapter.png
           retention-days: 7
+      - name: Package stable tags after tests
+        id: package
+        if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created
+        run: |
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
+          git merge-base --is-ancestor HEAD origin/main
+          uv run --no-sync python tools/build_release.py "$GITHUB_REF_NAME" "$RUNNER_TEMP/release"
+          (cd "$RUNNER_TEMP/release" && sha256sum -c *.sha256)
+          echo "tag=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.package.outputs.tag != ''
+        with:
+          name: release
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: test
+    concurrency: stable-release
+    if: github.event_name == 'push' && github.ref_type == 'tag' && needs.test.outputs.release_tag != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - name: Publish the tested archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          zip="research-agent-${tag#v}.zip"
+          sha256sum -c "$zip.sha256"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          latest=$(gh release list --limit 100 --repo "$GITHUB_REPOSITORY" --json tagName,isLatest --jq '.[] | select(.isLatest) | .tagName')
+          if [[ -n "$latest" && "$(printf '%s\n' "$latest" "$tag" | sort -V | tail -1)" != "$tag" ]]; then
+            echo "Refusing to replace $latest with older $tag" >&2
+            exit 1
+          fi
+          gh release create "$tag" "$zip" "$zip.sha256" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --latest --title "$tag" --notes-file notes.md
