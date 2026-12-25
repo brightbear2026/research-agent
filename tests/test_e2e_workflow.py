@@ -27,7 +27,10 @@ class EndToEndWorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "project"
             scaffold(root, force=False, allowed_parent=root.parent)
-            (root / "sources/delivery_brief.json").write_text('{"p0_questions":{"ch01":["Q1"]}}')
+            (root / "sources/delivery_brief.json").write_text('{"p0_questions":{"ch01":["Q1"]},"glossary_required":true}')
+            glossary = root / "data/glossary.md"
+            glossary.write_text(glossary.read_text() +
+                                "| Market Size | 本次测算的目标市场总额 | 市场规模 | | 市场大小 | 研究卡约定 |\n")
             config = load_config()
             state = initial_state("execution", config)
             for expected in ("kickoff", "survey", "outline"):
@@ -120,6 +123,10 @@ class EndToEndWorkflowTests(unittest.TestCase):
             for expected in ("research", "assemble", "deliver"):
                 self.assertEqual(state["phase"], expected)
                 if expected == "deliver":
+                    old_terms = glossary.read_bytes()
+                    glossary.write_text(glossary.read_text().replace("市场规模", "市场总额"))
+                    self.assertEqual(advance_state(state, config, root=root)[1], "qc_stale")
+                    glossary.write_bytes(old_terms)
                     original_html = html.read_bytes()
                     html.write_bytes(original_html + b"<!-- edited -->")
                     self.assertEqual(advance_state(state, config, root=root)[1], "qc_stale")

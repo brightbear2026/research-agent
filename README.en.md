@@ -55,6 +55,8 @@ uv run python tools/export_report.py projects/my-topic deliverables/my-topic.htm
 
 Research starts independently by default. Local report indexing and topic tracking are opt-in. Git ignores research projects, exported reports and local watches. Review sensitive data before sharing or passing it to external services.
 
+For Chinese reports, use the [project glossary](references/terminology.md) to agree on terms by meaning. Run `uv run python tools/terminology.py --root projects/my-topic` for a read-only check. Add `--drafts` to review chapters before assembly.
+
 ## Checks and troubleshooting
 
 Use `uv run python -m tests core` for non-browser tests or `uv run python -m tests` for the full suite. On Linux, use `uv run playwright install --with-deps chromium` if system libraries are missing. If a restricted macOS session rejects Chromium with error 1100, run `uv run python -m tests browser` from a terminal that permits browser startup or use CI.

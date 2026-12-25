@@ -139,7 +139,11 @@ def scaffold(root: Path, force: bool, *, allowed_parent: Path = DEFAULT_PROJECTS
     for rel, content in MD_FILES:
         (root / rel).write_text(content, encoding="utf-8")
 
-    (root / "sources" / "delivery_brief.json").write_text('{"p0_questions": {}, "analysis_plan": {}}\n', encoding="utf-8")
+    glossary = REPOSITORY_ROOT / "templates/glossary.md"
+    (root / "data/glossary.md").write_bytes(glossary.read_bytes())
+    (root / "sources" / "delivery_brief.json").write_text(
+        '{"p0_questions": {}, "analysis_plan": {}, "glossary_required": true}\n', encoding="utf-8"
+    )
 
     # 报告占位
     (root / "report" / "research_report.md").write_text(

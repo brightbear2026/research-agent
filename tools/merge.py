@@ -30,11 +30,12 @@ from pathlib import Path
 import yaml
 
 try:
-    from tools import analysis_review
+    from tools import analysis_review, terminology
     from tools.claim_ledger import build_ledger, write_ledger
     from tools.source_identity import canonical_url_key
 except ModuleNotFoundError:  # 兼容直接执行 python tools/merge.py
     import analysis_review
+    import terminology
     from claim_ledger import build_ledger, write_ledger
     from source_identity import canonical_url_key
 
@@ -350,8 +351,15 @@ def main() -> int:
     refs_md = build_refs_md(num_to_row)
     tail = ("\n---\n\n" + refs_md) if refs_md else ""
     report_md = Path(args.out).resolve() if args.out else report_dir / "_assembled_report.md"
+    # Resolve terminology before freezing the statements and their citations.
+    assembled = frontmatter + toc + body + tail
+    audit = terminology.check(root, [(report_md.name, assembled)])
+    for message in audit.warnings:
+        print(f"术语待核：{message}", file=sys.stderr)
+    if audit.errors:
+        sys.exit("✗ 组装前请核对术语。按草稿定位请运行 tools/terminology.py --root <课题目录> --drafts：\n  - " + "\n  - ".join(audit.errors))
     report_md.parent.mkdir(parents=True, exist_ok=True)
-    report_md.write_text(frontmatter + toc + body + tail, encoding="utf-8")
+    report_md.write_text(assembled, encoding="utf-8")
 
     # 写 citations.csv
     citations_path = root / "data" / "citations.csv"

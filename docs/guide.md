@@ -31,6 +31,10 @@ depth=标准 mode=regular
 
 可选阅读：[研究卡](../templates/research_card.md) · [研究质量要求](../references/research_quality.md) · [竞争性解释和子问题](../references/analysis_review.md)。
 
+## 中文术语怎么统一
+
+按[中文术语约定](../references/terminology.md)填写本课题的 `data/glossary.md`。每个概念确定一个正文名称，分开记录同一原词的不同含义。旧报告可直接运行 `uv run python tools/terminology.py --root projects/my-topic` 查看疑似直译及所在行，文件内容不会改变。检查章节草稿时加 `--drafts`。
+
 ## 中断后继续
 
 先找到已有课题目录，用实际目录名替换 `my-topic`。第一条查看阶段和验收状态。第二条用于已登记章节的分章研究阶段。

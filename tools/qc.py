@@ -26,7 +26,7 @@ from urllib.parse import unquote, urlparse
 from markdown_it import MarkdownIt
 
 try:
-    from tools import analysis_review
+    from tools import analysis_review, terminology
     from tools.claim_ledger import audit_baseline, audit_text
     from tools.delivery import fingerprint, html_errors
     from tools.render_html import split_frontmatter
@@ -35,6 +35,7 @@ try:
     from tools.research_quality import build_quality_scorecard, decision_errors, support_ids
 except ModuleNotFoundError:  # 兼容直接执行 python tools/qc.py
     import analysis_review
+    import terminology
     from claim_ledger import audit_baseline, audit_text
     from delivery import fingerprint, html_errors
     from render_html import split_frontmatter
@@ -1156,6 +1157,8 @@ def check_claim_ledger(
 
 def _categorize_warning(msg: str) -> str:
     """按既定前缀把 advisory warning 归类（供 qc_debt.json by_category 统计）。"""
+    if msg.startswith("术语核对："):
+        return "terminology"
     if msg.startswith("已归档死链 "):
         return "archived_links"
     if msg.startswith("死链 "):
@@ -1336,6 +1339,13 @@ def run(
     check_fact_citation_locality(rep, md_text, strict)
     check_numeric_claim_sourcing(rep, md_text, citations, strict)
     check_prohibited_content(rep, md_text, strict)
+    terms = terminology.check(root, [(report_md.name, md_text)])
+    for issue in terms.errors:
+        add_issue(rep, f"术语核对：{issue}", strict)
+    for issue in terms.warnings:
+        rep.warnings.append(f"术语核对：{issue}")
+    if terms.terms and not terms.errors:
+        rep.ok.append(f"已比对 {terms.terms} 条课题术语约定，待核 {len(terms.warnings)} 项")
     version = check_claim_ledger(rep, md_text, claim_ledger, strict, citation_baseline)
     valid_metadata = check_research_quality(rep, root, strict, md_text, require_plan=strict and version == 2)
     if valid_metadata:

@@ -9,6 +9,11 @@ from pathlib import Path
 import re
 from urllib.parse import unquote, urlsplit
 
+if __package__:
+    from .terminology import structured
+else:
+    from terminology import structured
+
 
 class _Document(HTMLParser):
     def __init__(self, markup: str):
@@ -110,6 +115,12 @@ def fingerprint(root: Path) -> str:
     root = root.resolve()
     html = root / "report/research_report.html"
     paths = {root / rel for rel in INPUTS}
+    # Earlier reports never included their free-form notes in the delivery digest.
+    glossary = root / "data/glossary.md"
+    if not glossary.resolve().is_relative_to(root):
+        raise ValueError("术语表位于课题目录外")
+    if glossary.is_file() and structured(glossary.read_text(encoding="utf-8-sig")):
+        paths.add(glossary)
     if html.is_file():
         doc = _Document(html.read_text(encoding="utf-8"))
         paths.update(_local_images(doc, html, root))
