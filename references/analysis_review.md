@@ -4,6 +4,8 @@
 
 在新课题中，交付前还需按[从观察到行动](independent_review.md#从观察到行动)复核每题的综合判断与建议。确认引用的观察足以支持行动，并写清仍缺少哪些条件。
 
+新课题同时做[跨来源复核](source_comparison.md)。有数值标准再加 `decision_rule`。发现相反证据且仍选择该解释时写明 `counterevidence`。
+
 ## 大纲阶段
 
 在 `sources/delivery_brief.json` 内合并以下字段，保留已有的篇幅、必答问题和受众约定。离开大纲阶段时，工作流保存问题和解释。以下合同例子是演示数据。

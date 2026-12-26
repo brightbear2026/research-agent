@@ -14,8 +14,10 @@ import re
 from markdown_it import MarkdownIt
 
 if __package__:
+    from . import source_comparison
     from .source_identity import canonical_url_key, independent_source_groups
 else:
+    import source_comparison
     from source_identity import canonical_url_key, independent_source_groups
 
 KINDS = {"fact": "【事实】", "reported": "【来源自述】", "inference": "【研究判断】", "hypothesis": "【待验证】"}
@@ -47,6 +49,8 @@ def validate_plan(plan: dict) -> None:
         if not re.fullmatch(r"D[1-9]\d*", did):
             raise ValueError(f"无效的分析问题 ID {did}")
         _plain(problem, "question", did)
+        if "decision_rule" in problem:
+            source_comparison.validate_rule(problem["decision_rule"], did)
         if "focus" in problem and problem["focus"] not in ("mechanism", "root_cause"):
             raise ValueError(f"{did} focus 应为 mechanism 或 root_cause")
         if "subquestions" in problem:
@@ -186,7 +190,7 @@ def _finding(fact):
     return KINDS.get(fact.get("kind"), "") + fact["finding"]
 
 
-def evaluate(plan: dict, results: dict, chapters: list, citations: list, *, require_kind=False) -> dict:
+def evaluate(plan: dict, results: dict, chapters: list, citations: list, *, require_kind=False, cross_source=False) -> dict:
     """Validate an author's comparison. Only a located source can distinguish hypotheses."""
     validate_plan(plan)
     if not isinstance(results, dict) or set(results) != set(plan):
@@ -216,11 +220,20 @@ def evaluate(plan: dict, results: dict, chapters: list, citations: list, *, requ
         if not parts and "checks" in row:
             raise ValueError(f"{did} 须先在大纲中登记子问题")
         sources, facts, distinguishing = [], [], []
+        review_sources = []
+        compare = cross_source or "decision_rule" in problem
+        if not compare and ("counterevidence" in row or any(isinstance(o, dict) and ("measure" in o or "context_only" in o) for o in observations)):
+            raise ValueError(f"{did} 请在大纲阶段登记跨来源复核或决策门槛")
         seen = set()
         unresolved = set(options) - {preferred}
         for i, obs in enumerate(observations):
             context = f"{did}/observations[{i}]"
             fact, source = _resolve(obs, context, chapters, refs)
+            if compare:
+                review_sources.append(source)
+                if "measure" in obs:
+                    label = source.get("organization") or source.get("title") or f"来源 {fact['citation']}"
+                    fact["source_label"] = _plain({"name": label}, "name", context)
             if parts:
                 addresses = obs.get("addresses")
                 if (not isinstance(addresses, list) or not addresses
@@ -246,7 +259,7 @@ def evaluate(plan: dict, results: dict, chapters: list, citations: list, *, requ
             if (not isinstance(effects, dict) or set(effects) != set(options)
                     or any(v not in ("+", "-", "?") for v in effects.values())):
                 raise ValueError(f"{context} 须对每个假设分别标注 +、- 或 ?")
-            if require_kind or "kind" in obs:
+            if require_kind or compare or "kind" in obs:
                 kind = _plain(obs, "kind", context)
                 if kind not in KINDS or any(tag in fact["finding"] for tag in KINDS.values()):
                     raise ValueError(f"{context} 请用 kind 选择 fact、reported、inference、hypothesis，不要手填标签")
@@ -267,8 +280,14 @@ def evaluate(plan: dict, results: dict, chapters: list, citations: list, *, requ
             fields["checks"] = _checks(did, problem, row, facts, len(chapters) > 1)
             if "scope_limit" in row:
                 fields["scope_limit"] = _plain(row, "scope_limit", did)
+        if compare:
+            fields["cross_source"] = source_comparison.assess(did, problem, row, facts, review_sources)
         if preferred:
-            if len(chapters) > 1 and len({f["chapter"] for f in facts if _observed(f)}) < 2:
+            eligible = [f for f in facts if _observed(f)]
+            if "decision_rule" in problem:
+                readings = fields["cross_source"]["decision"]["readings"]
+                eligible = [facts[r["index"]] for r in readings if not r["excluded"]]
+            if len(chapters) > 1 and len({f["chapter"] for f in eligible}) < 2:
                 raise ValueError(f"{did} 跨章判断只使用了一章的材料")
             if groups < 2:
                 raise ValueError(f"{did} 合并转载与同源材料后不足两个独立来源，请保留未决")
@@ -284,6 +303,7 @@ def evaluate(plan: dict, results: dict, chapters: list, citations: list, *, requ
 
 def _render_checks(entry: dict) -> str:
     lines = [f"**决策问题** {entry['question']}", "", f"**研究判断** {entry['judgment']}", ""]
+    lines.extend(source_comparison.render(entry))
     metrics = [f for f in entry["facts"] if "metric" in f]
     if metrics:
         lines.extend(["| 观察值 | 统计口径 | 证据与限制 |", "|---|---|---|"])
@@ -322,6 +342,7 @@ def _render_explanation(entry: dict) -> str:
     choice = entry["preferred"]
     label = "当前判断" if choice else "尚未定论"
     lines = [f"**{kind}** {entry['question']}", "", f"**{label}** {entry['judgment']}", ""]
+    lines.extend(source_comparison.render(entry))
     for stage, title in STAGES.items():
         facts = [f for f in entry["facts"] if f["stage"] == stage]
         if not facts:
@@ -352,6 +373,10 @@ def render(entry: dict) -> str:
         return _render_checks(entry)
     heading = "**研究判断** " if any("kind" in f for f in entry["facts"]) else ""
     lines = [f"**{entry['question']}**", "", heading + entry["judgment"], ""]
+    if "cross_source" in entry:
+        lines = [f"**决策问题** {entry['question']}", "", f"**研究判断** {entry['judgment']}", ""]
+        lines.extend(source_comparison.render(entry))
+        lines.extend([f"**建议行动** {entry['action']}", "", f"**改判条件** {entry['change_if']}", ""])
     lines.extend(["| 可能的解释 | 可以观察到的结果 |", "|---|---|"])
     for option in entry["hypotheses"].values():
         lines.append(f"| {option['claim']} | {option['prediction']} |")
@@ -362,7 +387,8 @@ def render(entry: dict) -> str:
     lines.extend([entry["comparison"], ""])
     if entry["preferred"] is None:
         lines.extend([entry["gap"], ""])
-    lines.extend([entry["action"], "", entry["change_if"]])
+    if "cross_source" not in entry:
+        lines.extend([entry["action"], "", entry["change_if"]])
     return "\n".join(lines)
 
 
@@ -391,7 +417,7 @@ def verify_visible(entries: dict, body: str) -> list[str]:
     actual = _paragraphs(body)
     errors = []
     for did, entry in entries.items():
-        if ("checks" in entry or "focus" in entry) and render(entry).strip() not in body:
+        if ("checks" in entry or "focus" in entry or "cross_source" in entry) and render(entry).strip() not in body:
             errors.append(f"{did} 子问题、证据与验证方法的排列或绑定已改变")
         for expected in sorted(_paragraphs(render(entry))):
             if expected not in actual:
@@ -403,11 +429,15 @@ def load(root: Path, brief: dict, chapters: list, citations: list,
          *, outline: dict | None = None) -> dict:
     path = root / REVIEW_PATH
     plan = brief.get("analysis_plan")
-    if outline is None and (root / ".research-workflow.json").is_file():
+    cross = source_comparison.policy(brief)
+    if (root / ".research-workflow.json").is_file():
         state = json.loads((root / ".research-workflow.json").read_text(encoding="utf-8"))
         if not isinstance(state, dict):
             raise ValueError("工作流状态须为对象")
-        outline = state.get("outline_analysis_plan")
+        if state.get("outline_cross_source_review", cross) is not cross:
+            raise ValueError("跨来源复核要求与大纲阶段不一致")
+        if outline is None:
+            outline = state.get("outline_analysis_plan")
     if outline is not None and outline != plan:
         raise ValueError("竞争性假设与大纲阶段登记不一致")
     if ("analysis_plan" not in brief or plan == {}) and not path.exists():
@@ -416,7 +446,7 @@ def load(root: Path, brief: dict, chapters: list, citations: list,
     if not path.is_file():
         raise ValueError(f"缺少 {REVIEW_PATH}，请按已登记问题综合证据")
     return evaluate(plan, json.loads(path.read_text(encoding="utf-8")), chapters, citations,
-                    require_kind=brief.get("evidence_policy") == "per_claim")
+                    require_kind=brief.get("evidence_policy") == "per_claim", cross_source=cross)
 
 
 def digest(entries: dict) -> str:

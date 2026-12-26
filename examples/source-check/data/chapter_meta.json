@@ -1,0 +1,122 @@
+[
+  {
+    "chapter_id": "ch01",
+    "sources": [
+      {
+        "source_id": "S1",
+        "organization": "服务台",
+        "title": "六月工单台账",
+        "url": "https://github.com/brightbear2026/research-agent/blob/v3.11.0/examples/source-check/records/desk.txt",
+        "tier": "B"
+      },
+      {
+        "source_id": "S2",
+        "organization": "运营简报",
+        "title": "六月运行简报",
+        "url": "https://github.com/brightbear2026/research-agent/blob/v3.11.0/examples/source-check/records/recap.txt",
+        "tier": "B",
+        "origin_url": "https://github.com/brightbear2026/research-agent/blob/v3.11.0/examples/source-check/records/desk.txt"
+      }
+    ],
+    "data_points": [
+      {
+        "evidence_id": "E1",
+        "source_ids": [
+          "S1"
+        ],
+        "provenance": [
+          {
+            "source_id": "S1",
+            "locator": "第 2 行",
+            "excerpt": "甲厂一号线，分母为当月全部报障工单。服务台记录的2026年6月四小时内复机率为 92%。服务台以人工回填的恢复时间为准。",
+            "access_date": "2026-07-01"
+          }
+        ]
+      },
+      {
+        "evidence_id": "E2",
+        "source_ids": [
+          "S2"
+        ],
+        "provenance": [
+          {
+            "source_id": "S2",
+            "locator": "第 2 行",
+            "excerpt": "甲厂一号线，分母为当月全部报障工单。运营简报记录的2026年6月四小时内复机率为 92%。摘自服务台六月工单台账，未重新统计。",
+            "access_date": "2026-07-01"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "chapter_id": "ch02",
+    "sources": [
+      {
+        "source_id": "S3",
+        "organization": "设备班组",
+        "title": "六月设备台账",
+        "url": "https://github.com/brightbear2026/research-agent/blob/v3.11.0/examples/source-check/records/line.txt",
+        "tier": "B"
+      },
+      {
+        "source_id": "S4",
+        "organization": "服务商",
+        "title": "六月已结单分析",
+        "url": "https://github.com/brightbear2026/research-agent/blob/v3.11.0/examples/source-check/records/provider.txt",
+        "tier": "B"
+      },
+      {
+        "source_id": "S5",
+        "organization": "设备班组",
+        "title": "五月设备台账",
+        "url": "https://github.com/brightbear2026/research-agent/blob/v3.11.0/examples/source-check/records/previous.txt",
+        "tier": "B"
+      }
+    ],
+    "data_points": [
+      {
+        "evidence_id": "E3",
+        "source_ids": [
+          "S3"
+        ],
+        "provenance": [
+          {
+            "source_id": "S3",
+            "locator": "第 2 行",
+            "excerpt": "甲厂一号线，分母为当月全部报障工单。设备班组记录的2026年6月四小时内复机率为 86%。设备班组以产线恢复运行的时间为准。",
+            "access_date": "2026-07-01"
+          }
+        ]
+      },
+      {
+        "evidence_id": "E4",
+        "source_ids": [
+          "S4"
+        ],
+        "provenance": [
+          {
+            "source_id": "S4",
+            "locator": "第 2 行",
+            "excerpt": "甲厂一号线，分母为当月已结单工单。服务商记录的2026年6月四小时内复机率为 96%。未结单工单未纳入统计。",
+            "access_date": "2026-07-01"
+          }
+        ]
+      },
+      {
+        "evidence_id": "E5",
+        "source_ids": [
+          "S5"
+        ],
+        "provenance": [
+          {
+            "source_id": "S5",
+            "locator": "第 2 行",
+            "excerpt": "甲厂一号线，分母为当月全部报障工单。设备班组记录的2026年5月四小时内复机率为 94%。同一条产线的上月记录。",
+            "access_date": "2026-07-01"
+          }
+        ]
+      }
+    ]
+  }
+]

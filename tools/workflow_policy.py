@@ -15,12 +15,13 @@ from typing import Any
 import yaml
 
 if __package__:
-    from . import independent_review, terminology
+    from . import independent_review, source_comparison, terminology
     from .analysis_review import validate_plan
     from .delivery import acceptance
     from .research_quality import planned_questions
 else:
     import independent_review
+    import source_comparison
     import terminology
     from analysis_review import validate_plan
     from delivery import acceptance
@@ -178,6 +179,8 @@ def advance_state(
                 updated["outline_evidence_policy"] = independent_review.evidence_policy(brief)
             if "semantic_review" in brief:
                 updated["outline_semantic_review"] = independent_review.semantic_policy(brief)
+            if "cross_source_review" in brief:
+                updated["outline_cross_source_review"] = source_comparison.policy(brief)
             if "analysis_plan" in brief:
                 if brief["analysis_plan"] != {}:
                     validate_plan(brief["analysis_plan"])

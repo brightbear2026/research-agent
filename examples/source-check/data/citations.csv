@@ -1,0 +1,6 @@
+id,type,author_org,title,url,page_or_location,tier
+1,模拟记录,服务台,六月工单台账,https://github.com/brightbear2026/research-agent/blob/v3.11.0/examples/source-check/records/desk.txt,模拟记录第 2 行,B
+2,模拟记录,运营简报,六月运行简报,https://github.com/brightbear2026/research-agent/blob/v3.11.0/examples/source-check/records/recap.txt,模拟记录第 2 行,B
+3,模拟记录,设备班组,六月设备台账,https://github.com/brightbear2026/research-agent/blob/v3.11.0/examples/source-check/records/line.txt,模拟记录第 2 行,B
+4,模拟记录,服务商,六月已结单分析,https://github.com/brightbear2026/research-agent/blob/v3.11.0/examples/source-check/records/provider.txt,模拟记录第 2 行,B
+5,模拟记录,设备班组,五月设备台账,https://github.com/brightbear2026/research-agent/blob/v3.11.0/examples/source-check/records/previous.txt,模拟记录第 2 行,B

@@ -52,6 +52,8 @@ jobs:
             ${{ runner.temp }}/public-demo/sequence.png
             ${{ runner.temp }}/public-demo/sequence-focus.png
             ${{ runner.temp }}/public-demo/mobile-map.png
+            ${{ runner.temp }}/public-demo/threshold.png
+            ${{ runner.temp }}/public-demo/threshold-mobile.png
           retention-days: 7
       - name: Package stable tags after tests
         id: package

@@ -45,7 +45,7 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 → 完成后调用状态机 `advance`；仅当返回 `needs_confirmation` 时确认。
 
 ## 阶段三 · 论证地图与正式大纲（基于调研，非预设）
-对影响决策的分歧，按 `references/analysis_review.md` 在交付约定的 `analysis_plan` 中登记竞争性解释和预期观察。复杂因果问题拆成 `subquestions`，随研究卡下发。
+对影响决策的分歧，按 `references/analysis_review.md` 在交付约定的 `analysis_plan` 中登记竞争性解释和预期观察。保留 `cross_source_review`。有事先约定的数值标准时，按 `references/source_comparison.md` 登记 `decision_rule`，写清对象、时间和分母。复杂因果问题拆成 `subquestions`，随研究卡下发。
 
 决策需要解释运行过程或追查根因时，在对应 D 项登记 `focus` 为 `mechanism` 或 `root_cause`。研究卡分派起始条件、过程和结果，综合时为观察标注 `stage`、`method`，另写 `verification`。按 `references/analysis_review.md` 核实能区分不同解释的过程记录或对照观察。只有时间先后或单方自述时保留未决，说明缺口和验证方法。
 从启动记录逐项分配必答问题到章节，离开大纲阶段前将章节和题号写入 `sources/delivery_brief.json` 的 `p0_questions`，按 `references/research_quality.md` 下发给研究者。计划模式在大纲确认时一并处理待定取舍，将用户修正同步到启动记录、大纲和检索任务。
@@ -73,7 +73,7 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 
 ## 阶段五 · 确定性组装 + 总编辑
 0. **综合前补研轮**：读 `evidence/research_gaps.md`、各章 `gaps` 与 `data/quality_scorecard.json`（若已有），只挑可能改变章节结论或总论点的缺口补研；补到的证据回写章节草稿与 `.meta.json`，补不到的写进该章"证据边界"。不做与结论无关的扩展检索。
-保留 `evidence_policy` 和 `semantic_review`。分析观察填写 `kind`，区分事实、来源自述、研究判断与待验证假设。对已登记的分析问题，按 `references/analysis_review.md` 汇总 `data/analysis_review.json`，在综合摘要逐题放置 `<!-- analysis:D1 -->`。有子问题时用 `addresses` 绑定观察，逐项写 `checks`。把首要决策放在摘要开头。证据不足就说明未决原因，禁止按来源票数选答案。
+保留 `evidence_policy`、`semantic_review` 和 `cross_source_review`。同时查找反对所选解释的原文，保留该解释时用 `counterevidence` 说明理由。有门槛的题逐条填写 `measure` 或 `context_only`。可比记录跨越门槛或独立事实不足时保留未决。分析观察填写 `kind`，区分事实、来源自述、研究判断与待验证假设。对已登记的分析问题，按 `references/analysis_review.md` 汇总 `data/analysis_review.json`，在综合摘要逐题放置 `<!-- analysis:D1 -->`。有子问题时用 `addresses` 绑定观察，逐项写 `checks`。把首要决策放在摘要开头。证据不足就说明未决原因，禁止按来源票数选答案。
 先按 `references/report_delivery.md` 完成并核证 `report/_synthesis.md`：按必答问题逐题写判断、为什么、证据边界（含改变判断的信号），`merge.py` 会校验结构。
 
 运行 `uv run python tools/terminology.py --root <项目名> --drafts`。先处理明确冲突，再核对待审译法和图中文字。需要改动结论时同步核查原文和章节元数据。
