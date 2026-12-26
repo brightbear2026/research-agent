@@ -1,7 +1,7 @@
 ---
 name: deep-research
 description: "Use when user requests systematic deep research on a topic. Six-phase pipeline (kickoff → survey → outline → chapter research → assembly and editing → delivery) producing Markdown+HTML dual-format reports with evidence matrices. Enforces no-fabrication red lines, source tiering, claim-ledger audits, workflow modes, and real screenshots. Hermes entry point for research-agent."
-version: 3.6.0
+version: 3.7.0
 author: Hermes Agent (ported from brightbear2026/research-agent)
 license: MIT
 platforms: [linux, macos, windows]
@@ -16,7 +16,7 @@ metadata:
 > **Platform note**: This `SKILL.md` is a Hermes-platform port of the research-agent project.
 > Claude Code uses `.claude/commands/deep-research.md`. Codex uses `.codex/skills/deep-research-work/SKILL.md` or `.agents/skills/deep-research/SKILL.md`.
 > This file adapts the workflow for Hermes-specific tooling (`delegate_task`, `hermes chat -t file`, `clarify`).
-> For shared workflow rules, follow `CLAUDE.md`, `.claude/commands/deep-research.md` and `references/report_delivery.md`. See [release notes](CHANGELOG.md) for changes in 3.6.0.
+> For shared workflow rules, follow `CLAUDE.md`, `.claude/commands/deep-research.md` and `references/report_delivery.md`. See [release notes](CHANGELOG.md) for changes in 3.7.0.
 
 Six-phase deep research pipeline that produces Markdown + HTML dual-format reports with evidence matrices, claim-ledger audits, and workflow state machine. Domain: tech/industry. Enforces strict no-fabrication red lines, source tiering (A/B/C/D), cross-verification, claim-ledger drift detection, and real Playwright screenshots.
 
@@ -108,7 +108,7 @@ Apply the “阶段一的需求澄清” section of `CLAUDE.md` before expanding
 Write output to `sources/stage1_kickoff.md`:
 1. Topic definition & boundaries.
 2. **Concept decomposition & disambiguation (critical, cannot skip)**.
-3. **Glossary**. Follow `references/terminology.md` and fill the six-column table in `data/glossary.md` before chapter research. Preserve `glossary_required` in the delivery brief. Check Chinese professional usage against the original meaning. Use a separate row for each sense. Every researcher reads the project glossary and proposes additions to the lead writer. Keep quotes, code and product names intact.
+3. **Glossary**. Follow `references/terminology.md` and fill the six-column table in `data/glossary.md` before chapter research. Preserve `glossary_required` in the delivery brief. Prefer terms familiar to the intended readers. Retain widely used English when clearer, including lowercase token for model usage and pricing. Explain terms briefly when needed. Keep authentication terms distinct. Use a separate row for each sense. Every researcher reads the project glossary and proposes additions to the lead writer. Keep quotes, code and product names intact.
 
    For relevant topics, use `uv run python tools/terminology.py --root projects/<slug> --suggest 安全运营` before delegating. Select matching domains from `references/terminology.md`. Confirm each sense against the source and current usage. Use `--personal` only at the user's request. Treat style hints as editorial advice, preserving uncertainty, product names and quotations.
 4. **≥15 research questions**, categorized.
@@ -179,7 +179,7 @@ hermes chat -q "<contents of .claude/agents/report-editor.md plus the project pa
 
 `references/report_editor_brief.md` is only a pointer. Passing its six-line contents as the editor prompt is not sufficient.
 
-For new standard/deep projects preserve `review_policy`. After editing, follow `references/independent_review.md`. Run `uv run python tools/independent_review.py --root projects/<slug> --prepare`, review each priority answer against its sources and run again without `--prepare`. Follow up disputed findings before strict QC. Disclose self-review in the delivery note.
+Preserve `review_policy` and `evidence_policy`. Set `kind` on each observation. Complete `support` for individual figures and clauses in standard and deep projects and in quick projects with an analysis plan. After editing, follow `references/independent_review.md`. Run `uv run python tools/independent_review.py --root projects/<slug> --prepare`, review each priority answer against its sources and run again without `--prepare`. Follow up disputed findings before strict QC. Disclose self-review in the delivery note.
 
 ### Step 4: Post-edit QC (with claim-ledger audit)
 ```bash

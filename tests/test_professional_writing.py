@@ -37,28 +37,41 @@ class ProfessionalWritingTests(unittest.TestCase):
                                 "--suggest", "AI 智能体", "--suggest", "安全运营"]), redirect_stdout(output):
             self.assertEqual(t.main(), 0)
         self.assertEqual(output.getvalue().count("## 安全运营"), 1)
-        for word in ("告警分诊", "词元", "令牌", "授权范围"):
+        for word in ("告警分诊", "token　保留原文", "访问令牌", "授权范围"):
             self.assertIn(word, output.getvalue())
         self.assertNotIn("良率", output.getvalue())
         self.assertFalse(self.glossary.exists())
         with self.assertRaisesRegex(ValueError, "可选领域"):
             t.suggestions(self.root, ["没有这个领域"])
 
+    def test_english_can_be_the_primary_term_without_redundant_expansion(self):
+        text = t.suggestions(self.root, ["AI 智能体"])
+        self.assertNotIn("词元", text)
+        self.assertNotIn("token　token", text)
+        self.glossary.write_text(self.template + "| token | 模型用量 | token | | | 读者习惯 |\n"
+                                 "| access token | 访问凭据 | 访问令牌 | | | 课题约定 |\n"
+                                 "| RAG | 检索增强生成 | RAG | | | 读者习惯 |\n")
+        audit = self.audit("模型推理每百万 token 的费用。RAG 检索时使用访问令牌。`access_token`")
+        self.assertEqual((audit.errors, audit.warnings), ([], []))
+        self.assertIn("token（模型用量）　保留原文〔课题〕", t.suggestions(self.root, ["AI 智能体"]))
+        self.assertTrue(self.audit("模型推理按每百万词元计费。").warnings)
+        self.assertFalse(self.audit("分词算法将原文切分为词元。").warnings)
+
     def test_personal_requires_opt_in_and_cannot_override_project(self):
         self.personal.write_text(self.template + "| token | 计量 | 私有用词 | | | 个人惯例 |\n")
         self.assertNotIn("私有用词", t.suggestions(self.root, ["AI 智能体"]))
         self.assertIn("私有用词", t.suggestions(self.root, ["AI 智能体"], True))
-        original = self.template + "| Token | 计量 | 模型词元 | | | 课题约定 |\n"
+        original = self.template + "| Token | 计量 | 用量单位 | | | 课题约定 |\n"
         self.glossary.write_text(original)
         text = t.suggestions(self.root, ["AI 智能体"], True)
-        self.assertIn("模型词元〔课题〕", text)
+        self.assertIn("用量单位〔课题〕", text)
         self.assertNotIn("私有用词", text)
         self.assertEqual(self.glossary.read_text(), original)
         self.assertNotIn("私有用词", t.suggestions(self.root, ["安全运营"], True))
 
     def test_malformed_and_external_personal_files(self):
         self.personal.write_text(self.template + "| Token | 计量 | | | | 个人惯例 |\n")
-        self.assertIn("词元", t.suggestions(self.root, ["AI 智能体"]))
+        self.assertIn("每百万 token", t.suggestions(self.root, ["AI 智能体"]))
         with self.assertRaisesRegex(ValueError, "glossary.local.md"):
             t.suggestions(self.root, ["AI 智能体"], True)
         with patch("sys.argv", ["terms", "--root", str(self.root), "--personal"]), redirect_stderr(StringIO()):

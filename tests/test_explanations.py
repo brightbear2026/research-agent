@@ -56,6 +56,17 @@ class ExplanationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.evaluate()
 
+    def test_typed_statements_stay_attributed_and_cannot_replace_process_records(self):
+        self.pending()
+        self.process.update(kind="fact", method="statement")
+        with self.assertRaisesRegex(ValueError, "单方自述"):
+            self.evaluate()
+        self.process.update(kind="reported")
+        self.assertIn("【来源自述】", review.render(self.evaluate()["D1"]))
+        self.process["method"] = "trace"
+        with self.assertRaisesRegex(ValueError, "statement"):
+            self.evaluate()
+
     def test_missing_stage_discloses_gap(self):
         self.row["observations"].pop()
         with self.assertRaises(ValueError):
