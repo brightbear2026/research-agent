@@ -85,6 +85,10 @@ node tools/search_research.cjs 试点 --kind claim --quality pass --brief
 
 持续跟踪仅在手动刷新时比较本地档案。先按当前问题独立检索，再核实历史原文的适用范围、日期和版本。详见[专题跟踪](../references/research_memory.md)和[同题对照](../references/benchmark.md)。
 
+## 两份报告怎样对读
+
+按[多题对照评阅](../references/field_trial.md)准备计划和两份通过验收的报告。`prepare` 生成对读页、空白评阅表和顺序文件。`score` 在复核稿件和摘录后生成分组结果。评阅人参与过写作时选择作者自评。保留本轮结果，另建副本处理退步。
+
 ## 开发与验证
 
 | 命令 | 用途 |

@@ -1,0 +1,145 @@
+{% set final = stage == 'result' -%}
+{% set title = '研究报告对照评阅' if final else '两稿对读' -%}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>{{ title }} · research-agent</title>
+<style>
+:root{--paper:#fffcf6;--ink:#172d31;--dim:#4a6064;--line:#becac6;--accent:#00695c;--warn:#963c1e;color-scheme:light}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.76 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif;overflow-wrap:anywhere}
+main{max-width:1140px;margin:auto;padding:28px clamp(18px,4vw,54px) 80px}
+header,.case{border-top:3px solid var(--ink);padding-top:12px}
+.case{margin-top:56px;scroll-margin-top:18px}
+.meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 18px;font-size:.85rem;letter-spacing:.08em;color:var(--dim)}
+h1,h2,h3{font-family:Georgia,"Songti SC","Noto Serif CJK SC",serif;text-wrap:pretty;line-height:1.38;margin:.66em 0 .35em}
+h1{font-size:clamp(2rem,5vw,3.2rem)}
+h2{font-size:clamp(1.4rem,3vw,2rem);max-width:34em}
+h3{font-size:1.25rem;margin:1.5em 0 .6em}
+p{margin:.5em 0 1em}header p,footer p,.note,.scope{max-width:51em}
+b,strong,a,summary,.code{color:var(--accent)}a{text-underline-offset:3px}
+nav{margin-top:26px}nav a{display:flex;align-items:baseline;gap:1em;padding:9px 0;border-bottom:1px solid var(--line);text-decoration:none}
+nav a:hover,summary:hover{text-decoration:underline}
+.small,.scope,.note,footer{color:var(--dim);font-size:.9rem}
+.code{font-variant-numeric:tabular-nums;flex-shrink:0}.warn{color:var(--warn);font-weight:600}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;line-height:1.58}
+th,td{text-align:start;border-bottom:1px solid var(--line);padding:.72em .72em .72em 0;vertical-align:top}
+thead th{font-size:.88rem;border-bottom:1.5px solid var(--ink)}th:last-child,td:last-child{padding-right:0}
+.counts :is(th,td):not(:first-child){text-align:center}.counts th:first-child{width:25%}
+.duo{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(22px,4vw,50px)}
+.duo>section{min-width:0}section h4{padding-bottom:6px;margin:1.1em 0 .7em;border-bottom:1px solid var(--ink)}
+.verdict{padding:13px 0 10px;border-top:1px solid var(--line);break-inside:avoid}
+.verdict p{margin:.24em 0}.verdict b{display:inline-block;margin-right:12px}
+q{quotes:"“" "”";font-size:.95rem}
+summary{cursor:pointer;font-weight:600;padding:.7em 0;line-height:1.6}
+details{border-top:1px solid var(--line);margin-top:10px}
+.text table{font-size:.9rem;margin-bottom:20px;table-layout:fixed}
+.fact{border-top:1px solid var(--line);padding:.95em 0;break-inside:avoid}
+.fact p{margin:.35em 0}.fact .small{line-height:1.67}
+footer{border-top:2px solid var(--ink);margin-top:36px;padding-top:12px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+@media(max-width:760px){.duo{grid-template-columns:1fr;gap:8px}.counts{table-layout:fixed;font-size:.85rem}.counts :is(th,td){padding:.6em .2em}.counts th:first-child{width:22%}.counts th{font-size:.8rem}.case{margin-top:42px}header p{font-size:.98rem}}
+@media print{body{font-size:10pt;background:white}main{padding:0}.case{break-before:page;margin-top:0}nav,.back{display:none}h2,h3,h4{break-after:avoid}summary{color:var(--ink)}}
+</style>
+</head>
+<body>
+<main id="top">
+<header>
+<div class="meta"><span>RESEARCH AGENT　/　研究评测</span><span>{{ cases|length }} 组对照{% if final %}　·　{{ modes[mode] }}{% endif %}</span></div>
+<h1>{{ title }}</h1>
+{% if final %}
+<p>评阅人　{{ reviewer }}</p>
+<p>下表按评测方式分组，每格是问题数。原方案和对照方案的版本见各题。事实依据另行核对，未经原文核验的观察不能计为正确。题目来自选定样本，结果不代表全部报告的质量变化。</p>
+{% if mode == 'self' %}<p class="warn">作者参与了写作，评语仅供复盘，尚需独立评阅。</p>{% endif %}
+{% for design,group in groups.items() %}
+<h3>{{ designs[design] }}</h3>
+<table class="counts" aria-label="{{ designs[design] }}"><thead><tr><th scope="col">维度</th>
+{% for label in choices.values() %}<th scope="col">{{ label }}</th>{% endfor %}</tr></thead>
+<tbody>{% for key,dim in criteria.items() %}<tr><th scope="row">{{ dim[0] }}</th>
+{% for col in choices %}<td>{{ group[key][col] }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+{% endfor %}
+<h3>事实核对范围</h3>
+<table aria-label="各题事实核对范围"><thead><tr><th>题号</th><th>原方案</th><th>对照方案</th><th>核对方式</th></tr></thead>
+<tbody>{% for case in cases %}<tr><th><a href="#{{ case.id }}">{{ case.id }}</a></th>
+{% for side in case.sides.values() %}{% set a=side.audit %}
+<td>{% if a.accuracy.total %}原文相符 {{ a.accuracy.n }}/{{ a.accuracy.total }}<br>版本可核 {{ a.dated_coverage.n }}/{{ a.dated_coverage.total }}{% endif %}
+{% if a.archive_support.total %} 摘录支持 {{ a.archive_support.n }}/{{ a.archive_support.total }}{% endif %}
+{% if not a.accuracy.total and not a.archive_support.total %}无可判定记录{% endif %}
+{% if a.facts|selectattr('result','equalto','contradicted')|list %}<br><span class="warn">存在冲突</span>{% endif %}
+</td>{% endfor %}
+<td>{{ '历史核验表' if case.prior_reviewer else '本轮登记' }}</td></tr>{% endfor %}</tbody></table>
+<p class="note">原文相符只计算可明确判定的原文记录。版本可核按全部观察计，要求来源有不晚于截止日的版本日期。摘录支持按已对照存档的观察计。重复材料不跨稿相加。</p>
+<p class="note">定向改稿只比较专题段落。重建稿用于检验写法，不能代表历史版本的实际表现。历史双稿可以选用不同的观察，独立运行仍需核对模型、预算和工具环境。本页不合成总分。</p>
+{% else %}
+<p>每题的 A、B 顺序单独随机分配。请先独立阅读两稿，再打开证据记录，按题号填写随附的评阅表。看过版本或参与写作时请如实说明。</p>
+{% for key,dim in criteria.items() %}<b>{{ dim[0] }}</b>　{{ dim[1] }}<br>{% endfor %}
+<p class="note">给出倾向或认为相当时，摘录两稿的原句并说明理由。若无法判断，说明缺少什么。原文、存档摘录和未核对分别登记。</p>
+{% endif %}
+</header>
+<nav aria-label="评测问题">{% for case in cases %}<a href="#{{ case.id }}"><b class="code">{{ case.id }}</b>{{ case.question }}</a>{% endfor %}</nav>
+{% for case in cases %}
+<article class="case" id="{{ case.id }}">
+<div class="meta"><span>{{ case.id }}{% if final %}　{{ designs[case.design] }}{% endif %}</span><span>资料截至 {{ case.cutoff }}</span></div>
+<h2>{{ case.question }}</h2>
+<p class="scope">{{ case.scope }}</p>
+{% if case.registered %}<p class="small">{% for k,n in scope_fields.items() %}{{ n }}　{{ case.registered[k] }}<br>{% endfor %}</p>
+{% else %}<p class="small">本题口径由评测者补充，原课题没有预先登记完整评测范围。</p>{% endif %}
+{% if final %}
+<div class="duo">
+{% for key,side in case.sides.items() %}
+<section><h4>{{ '原方案' if key == 'left' else '对照方案' }}　{{ side.label }}</h4>
+<p>{{ side.analysis.judgment }}</p>
+<p><b>建议</b>　{{ side.analysis.action }}</p></section>
+{% endfor %}
+</div>
+<h3>评阅依据</h3>
+{% for k,dim in criteria.items() %}
+{% set rating=case.ratings[k] %}
+<div class="verdict"><b>{{ dim[0] }}</b> {{ choices[rating.choice] }}
+{% if rating.reason %}<p>{{ rating.reason }}</p>{% endif %}
+<div class="duo">{% for s in case.sides %}{% if rating[s] %}<p class="small">{{ '原稿' if s=='left' else '对照' }}　<q>{{ rating[s] }}</q></p>{% endif %}{% endfor %}</div>
+</div>
+{% endfor %}
+<h3>事实与证据</h3>
+{% if case.prior_reviewer %}<p class="note">沿用匹配这两稿的历史核验记录。本轮未复查链接。原核验说明　{{ case.prior_reviewer }}</p>{% endif %}
+<div class="duo">
+{% for k,s in case.sides.items() %}{% set a=s.audit %}
+<section><h4>{{ s.label }}</h4>
+<p>{% if a.accuracy.total %}原文相符 {{ a.accuracy.n }}/{{ a.accuracy.total }}，明确判定 {{ a.audit_coverage.n }}/{{ a.audit_coverage.total }} 条，截止日前版本覆盖 {{ a.dated_coverage.n }}/{{ a.dated_coverage.total }} 条{% elif a.facts|selectattr('basis','equalto','original')|list %}已查原文，仍无法判定{% else %}<span class="warn">未核对原文</span>{% endif %}。</p>
+<p>{% if a.archive_support.total %}存档摘录可支持 {{ a.archive_support.n }}/{{ a.archive_support.total }} 条。{% endif %}共 {{ a.facts|length }} 条观察，其中 {{ a.facts|selectattr('result','equalto','unclear')|list|length }} 条依据不足，{{ a.facts|selectattr('result','equalto','unchecked')|list|length }} 条未核对。</p>
+{% for f in a.facts if f.result=='contradicted' %}<p class="warn">存在冲突　{{ f.finding }}</p>{% endfor %}
+<p class="small">全稿 {{ s.structure.traceable.n }}/{{ s.structure.traceable.total }} 条证据可追溯。{{ s.structure.unknown_date }} 条缺少完整发布日期。</p>
+</section>
+{% endfor %}</div>
+<details><summary>对读两稿全文段落</summary>
+{% endif %}
+<div class="duo">{% for k,s in case.sides.items() %}
+<section class="text"><h4>{{ s.label if final else '稿件 ' ~ k }}</h4>
+{{ prose(s.analysis) | safe }}
+</section>{% endfor %}</div>
+{% if final %}</details>{% endif %}
+<details><summary>逐条查证据、原文位置与评语</summary>
+<div class="duo">
+{% for k,s in case.sides.items() %}
+<section><h4>{{ s.label if final else '稿件 ' ~ k }}</h4>
+{% for fact in s.analysis.facts %}
+<div class="fact">
+<b>引用 {{ fact.citation }}</b>　{{ fact.finding }}
+<p class="small">{{ fact.locator }}{% if url(fact.url) %}　<a href="{{ url(fact.url) }}" referrerpolicy="no-referrer" rel="noreferrer">查阅来源</a>{% endif %}</p>
+<p>存档　<q>{{ fact.excerpt }}</q></p>
+{% if final %}{% set item=s.audit.facts[loop.index0] %}
+<p class="small">{{ labels[item.basis] }} · {{ results[item.result] }}　{{ item.reason }}</p>
+{% if item.basis=='original' %}<p class="small">{{ dates[item.date_status] }}　{{ item.version_on }}　核验日 {{ item.checked_on }}　<a href="{{ item.verified_url }}" rel="noreferrer">核验版本</a></p>{% endif %}
+{% endif %}</div>
+{% else %}<p>未登记可定位的观察。</p>{% endfor %}
+</section>{% endfor %}</div></details>
+<a class="back small" href="#top">返回目录 ↑</a>
+</article>
+{% endfor %}
+<footer><p>评阅只针对所选决策段落。材料有定位不代表原文支持结论，摘录不足也不等于事实错误。来源链接可能已更新。此文件含课题材料及摘录，分享前请核对使用范围。</p></footer>
+</main>
+</body>
+</html>

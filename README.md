@@ -130,6 +130,20 @@ uv run python tools/terminology.py --root projects/my-topic --drafts
 
 自动检查能发现漏引、缺图和部分表述漂移。原文是否支持因果判断、样本是否有代表性，仍需要人复核。交付前请查看待核清单，尤其是来源失效和文献匹配警告。
 
+## 怎样知道改稿有没有进步
+
+先把两稿放到同一问题下。例如“客服工时少了 10%，能不能少排一人？”读者需要知道晚高峰是否也省了时间。只把原句写短，仍然回答不了这个问题。
+
+[用真实课题对照评阅](references/field_trial.md)可以隐藏两稿的版本名称，让评阅者逐题比较专业深度、分析能力、中文可读性和决策价值。事实单独核对。存档只摘了一句话时，工具会区分能从这句话核实什么、哪些内容还要回到原文。
+
+准备好两份通过验收的报告和[评测计划](references/field_trial.md#1-登记计划)后，在仓库根目录运行以下命令。
+
+```bash
+uv run python tools/field_trial.py prepare --plan deliverables/trial-plan.json --out deliverables/trial/packet
+```
+
+打开 `trial-reader.html` 对读。评阅者填写评阅表后，按指南生成含原句、证据和退步项的结果页。工具不会替人打分。
+
 ## 数据与隐私
 
 新课题默认独立启动。个人用词文件 `glossary.local.md` 默认由 Git 忽略，选词命令仅在加上 `--personal` 时读取。跨报告索引和专题跟踪需要显式运行，不会把旧结论自动写进新研究。`projects/`、`deliverables/`、个人订阅和本地快照默认由 Git 忽略。使用外部模型和搜索工具时，仍需遵守所在组织的数据要求。转发前检查原始截图、链接和报告中的敏感内容。
