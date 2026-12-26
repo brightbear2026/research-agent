@@ -28,7 +28,7 @@ class EndToEndWorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "project"
             scaffold(root, force=False, allowed_parent=root.parent)
-            (root / "sources/delivery_brief.json").write_text('{"p0_questions":{"ch01":["Q1"]},"glossary_required":true,"review_policy":"always","evidence_policy":"per_claim"}')
+            (root / "sources/delivery_brief.json").write_text('{"p0_questions":{"ch01":["Q1"]},"glossary_required":true,"review_policy":"always","evidence_policy":"per_claim","semantic_review":true}')
             glossary = root / "data/glossary.md"
             glossary.write_text(glossary.read_text() +
                                 "| Market Size | 本次测算的目标市场总额 | 市场规模 | | 市场大小 | 研究卡约定 |\n")
@@ -102,6 +102,7 @@ class EndToEndWorkflowTests(unittest.TestCase):
             form.update(mode="independent", author="甲", reviewer="乙")
             item = form["items"]["ch01/Q1"]
             self.assertEqual(state["outline_evidence_policy"], "per_claim")
+            self.assertIs(state["outline_semantic_review"], True)
             checks = form["support"]["ch01/Q1"]["checks"]
             self.assertEqual(len(checks), 2)
             for check in checks:

@@ -1,7 +1,7 @@
 ---
 name: deep-research
 description: "Use when user requests systematic deep research on a topic. Six-phase pipeline (kickoff → survey → outline → chapter research → assembly and editing → delivery) producing Markdown+HTML dual-format reports with evidence matrices. Enforces no-fabrication red lines, source tiering, claim-ledger audits, workflow modes, and real screenshots. Hermes entry point for research-agent."
-version: 3.7.0
+version: 3.8.0
 author: Hermes Agent (ported from brightbear2026/research-agent)
 license: MIT
 platforms: [linux, macos, windows]
@@ -16,7 +16,7 @@ metadata:
 > **Platform note**: This `SKILL.md` is a Hermes-platform port of the research-agent project.
 > Claude Code uses `.claude/commands/deep-research.md`. Codex uses `.codex/skills/deep-research-work/SKILL.md` or `.agents/skills/deep-research/SKILL.md`.
 > This file adapts the workflow for Hermes-specific tooling (`delegate_task`, `hermes chat -t file`, `clarify`).
-> For shared workflow rules, follow `CLAUDE.md`, `.claude/commands/deep-research.md` and `references/report_delivery.md`. See [release notes](CHANGELOG.md) for changes in 3.7.0.
+> For shared workflow rules, follow `CLAUDE.md`, `.claude/commands/deep-research.md` and `references/report_delivery.md`. See [release notes](CHANGELOG.md) for changes in 3.8.0.
 
 Six-phase deep research pipeline that produces Markdown + HTML dual-format reports with evidence matrices, claim-ledger audits, and workflow state machine. Domain: tech/industry. Enforces strict no-fabrication red lines, source tiering (A/B/C/D), cross-verification, claim-ledger drift detection, and real Playwright screenshots.
 
@@ -179,7 +179,7 @@ hermes chat -q "<contents of .claude/agents/report-editor.md plus the project pa
 
 `references/report_editor_brief.md` is only a pointer. Passing its six-line contents as the editor prompt is not sufficient.
 
-Preserve `review_policy` and `evidence_policy`. Set `kind` on each observation. Complete `support` for individual figures and clauses in standard and deep projects and in quick projects with an analysis plan. After editing, follow `references/independent_review.md`. Run `uv run python tools/independent_review.py --root projects/<slug> --prepare`, review each priority answer against its sources and run again without `--prepare`. Follow up disputed findings before strict QC. Disclose self-review in the delivery note.
+Preserve `review_policy`, `evidence_policy` and `semantic_review`. Check `semantic_flags` against the selected source passages and document the basis and limits of each recommendation in `decisions`. Set `kind` on each observation. Complete `support` for individual figures and clauses in standard and deep projects and in quick projects with an analysis plan. After editing, follow `references/independent_review.md`. Run `uv run python tools/independent_review.py --root projects/<slug> --prepare`, review each priority answer against its sources and run again without `--prepare`. Follow up disputed findings before strict QC. Disclose self-review in the delivery note.
 
 ### Step 4: Post-edit QC (with claim-ledger audit)
 ```bash

@@ -176,6 +176,8 @@ def advance_state(
                 updated["outline_review_policy"] = independent_review.policy(brief)
             if "evidence_policy" in brief:
                 updated["outline_evidence_policy"] = independent_review.evidence_policy(brief)
+            if "semantic_review" in brief:
+                updated["outline_semantic_review"] = independent_review.semantic_policy(brief)
             if "analysis_plan" in brief:
                 if brief["analysis_plan"] != {}:
                     validate_plan(brief["analysis_plan"])
