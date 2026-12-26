@@ -47,6 +47,38 @@ class Signals(unittest.TestCase):
                 figure = "10%" if "%" in statement else None
                 self.assertIn(code, semantic.signals(statement, excerpt, figure))
 
+    def test_total_and_per_unit_are_different_denominators(self):
+        for left, right in [
+            ("每位客户的平均收入提高 6%", "客户总收入提高 6%"),
+            ("总收入增加 6%", "Revenue per customer increased 6 percent"),
+            ("户均费用降低 6%", "合计费用降低 6%"),
+            ("单笔工时降低 6%", "总工时降低 6%"),
+            ("平均成本降低 6%", "Total costs fell 6 percent"),
+        ]:
+            with self.subTest(left=left):
+                self.assertIn("aggregation", semantic.signals(left, right, "6%"))
+        for left, right in [
+            ("总营收增长 6%", "Total revenue rose 6 percent"),
+            ("人均收入增长 6%", "平均收入增长 6%"),
+            ("总工时降幅为 6%", "总工时减少6%，每笔工时降低3%"),
+            ("不能据此推算户均费用降低 6%", "合计费用降低 6%"),
+            ("客户总数增长 6%", "平均订单金额增加 6%"),
+        ]:
+            self.assertNotIn("aggregation", semantic.signals(left, right, "6%"))
+
+    def test_named_subject_change_is_a_prompt_not_an_alias_verdict(self):
+        for a, b in [("乙公司", "甲公司"), ("星云集团", "飞鸟集团"),
+                     ("Nova Inc.", "Acme Inc."), ("远山银行", "远海银行")]:
+            with self.subTest(a=a):
+                self.assertIn("entity", semantic.signals(a + "续签率增长12%", b + "续签率增长12%", "12%"))
+        for left, right in [
+            ("山海集团营收增长12%", "山海集团营业收入提高12%"),
+            ("该公司营收增长12%", "青山公司收入提高12%"),
+            ("北辰公司续签率增长12%", "南方公司增长9%，北辰公司续签率增长12%"),
+            ("续签率增长12%", "青山公司续签率增长12%"),
+        ]:
+            self.assertNotIn("entity", semantic.signals(left, right, "12%"))
+
     def test_conditional_claims_require_context_even_without_a_number(self):
         for clause, excerpt, code, supported in [
             ("未披露夜间值班时长", "45% of teams check each response", "absence",
@@ -188,6 +220,20 @@ class SemanticWorkflow(unittest.TestCase):
         self.assertFalse(self.check(form)["errors"])
         item["verdict"] = "needs_research"
         self.assertTrue(self.check(form)["follow_up"])
+
+    def test_company_name_requires_review_and_total_cannot_pass_as_average(self):
+        self.pins[0]["excerpt"] = "北辰公司总收入增长 10%。"
+        self.q["answer"] = "南巷公司总收入增长 10%"
+        form = self.prepare()
+        result = self.check(form)
+        self.assertTrue(result["errors"])
+        self.assertEqual(result["semantic_flags"][0]["level"], "check")
+        self.file.unlink()
+        self.q["answer"] = "北辰公司每位客户平均收入增长 10%"
+        form = self.prepare()
+        result = self.check(form)
+        self.assertTrue(result["errors"])
+        self.assertIn("总量", result["follow_up"][0]["reason"])
 
     def test_action_requires_bound_observations_and_limits(self):
         self.q["answer"] = "人工工时减少 10%"

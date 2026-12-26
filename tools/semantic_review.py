@@ -13,12 +13,14 @@ else:
 
 # Only direct conflicts require replacing evidence or narrowing the statement.
 CONFLICTS = {
+    "aggregation": "总量与单位平均值口径不同，请分别核实两期的总量、分母及样本范围",
     "metric": "工时与人数口径不同，请核对分时负荷、排班和服务水平记录",
     "financial_metric": "收入与利润口径不同，请核对同一报表项目及成本",
     "direction": "增减方向不一致，请核对基期、比较期和增减方向",
     "polarity": "肯定和否定相反，请核对原文的条件和否定词",
 }
 PROMPTS = {
+    "entity": "陈述与摘录的机构名称不同，请核实全称、简称及母子公司归属",
     "absence": "摘录未提及不等于原文未披露，请核对资料范围与附表",
     "exclusion": "核对试验或调查明确排除了哪些对象，以及样本选择依据",
     "method": "核对原文是否指定了数据来源及回放、验证方法",
@@ -48,6 +50,33 @@ SAMPLE = re.compile(r"仅统计|只统计|已部署的?|已上线的?|限于|仅
                     r"\bonly\b|\bdeployed\b|single scenario|pilot only", re.I)
 CAUSE = re.compile(r"导致|引发|(?:根本)?原因是|是.{1,12}的原因|根因是|归因于|造成了|使得|caused by|resulted in", re.I)
 CLAUSES = re.compile(r"[。！？；;，\n]|,(?!\d{3}(?:\D|$))|\.(?=\s|$)")
+
+
+# Compare total vs. per-unit only within the same family of explicit measures.
+def _aggregation_patterns(cn, en):
+    total = re.compile(rf"(?:总|合计)(?:{cn})|(?:{cn})(?:总额|合计|总量)|\btotal (?:{en})\b", re.I)
+    average = re.compile(rf"(?:平均|人均|户均|单笔|单件|每(?:位|名|个)?客户|每人|每笔|每单)(?:的)?(?:{cn})"
+                         rf"|\b(?:average (?:{en})|(?:{en}) per (?:customer|user|person|order|unit))\b", re.I)
+    return total, average
+
+
+AGGREGATIONS = (
+    _aggregation_patterns("收入|营业收入|营收|销售额", "revenue|sales|income"),
+    _aggregation_patterns("费用|成本|支出", "costs?|expenses?|spending"),
+    _aggregation_patterns("工时|人时|处理时间", "(?:work |staff )?hours|processing time"),
+)
+# Named subjects at the start of a clause only. Two different names may be aliases.
+SUBJECT = re.compile(r"^(?:据|根据|由)?(?P<name>[\u4e00-\u9fffA-Za-z0-9]{1,20}?(?:公司|集团|银行)"
+                     r"|[A-Za-z][A-Za-z0-9&.-]*(?: [A-Za-z][A-Za-z0-9&.-]*){0,3}? (?:Inc|Corp|Ltd|LLC)\.?)", re.I)
+
+
+def _subjects(text):
+    names = set()
+    for part in CLAUSES.split(text):
+        match = SUBJECT.match(part.strip())
+        if match and not match["name"].startswith(("该", "本", "某", "这家", "一家", "上述", "其他")):
+            names.add(match["name"].casefold().rstrip("."))
+    return names
 
 
 def _opposite(left, right, a, b):
@@ -83,6 +112,12 @@ def signals(clause, excerpt, figure=None):
         return []
     source = _passage(excerpt, figure)
     codes = []
+    if figure:
+        if any(_opposite(clause, source, total, average) for total, average in AGGREGATIONS):
+            codes.append("aggregation")
+        claim_names, source_names = _subjects(clause), _subjects(source)
+        if claim_names and source_names and claim_names.isdisjoint(source_names):
+            codes.append("entity")
     asserts_change = figure or CHANGE.search(clause) or UP.search(clause) or DOWN.search(clause)
     if asserts_change and _opposite(clause, source, HOURS, STAFF):
         codes.append("metric")
