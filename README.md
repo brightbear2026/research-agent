@@ -51,6 +51,14 @@
 
 </details>
 
+## 五份材料里有四份超过 90%，为什么还要暂缓扩围？
+
+同一试点的五份模拟材料给出了 92%、92%、86%、96% 和 94%。第二份转载第一份，第四份只算已结单工单，第五份统计的是上个月。剩下的服务台和设备班组，对“复机时间”各有一套记录。
+
+打开[离线 HTML](examples/source-check/report/research_report.html?raw=true)，把模拟门槛从 90% 拖到 86%，再调到 93%。两份记录从意见相反变为都达标，再变为都未达标。报告保留原门槛，提示下一步按工单号核实两个时间戳。
+
+[在线读案例](examples/source-check/report/research_report.md) · [核对五份模拟原文](examples/source-check/records) · [给自己的研究设置决策门槛](references/source_comparison.md)
+
 ## 快速开始
 
 **只想试读？** 在 [HTML 样稿页](examples/helpdesk/report/research_report.html)点击 **Download raw file**，保存后用浏览器打开。试读无需安装依赖、登录模型或配置 API Key。GitHub 网页可能直接显示源码。

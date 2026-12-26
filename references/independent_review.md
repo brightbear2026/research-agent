@@ -6,6 +6,8 @@
 
 若登记了[机制或根因分析](analysis_review.md)，逐项比对取证方式与原文。查明过程记录能证明哪一步、对照组还有什么差别、其他解释能否产生同样的结果。只有同时发生或前后相继时，保留未决并检查下一步验证办法是否可行。
 
+新课题保留 `cross_source_review`。有分析问题时先读[跨来源复核](source_comparison.md)，再核实 `decisions`。`basis` 必须包含 `context.must_review` 列出的各方证据。`context.excluded_from_decision` 只供检查排除理由，不能作为判定依据。所有来源仍须逐项查证。
+
 ## 在哪一步做
 
 新课题在 `sources/delivery_brief.json` 中保留 `"review_policy": "standard"`、`"evidence_policy": "per_claim"` 和 `"semantic_review": true`。标准、深度档在终稿编辑后、严格验收前逐项复核 P0 必答题。快速档登记了分析问题也要填表。其他快速课题可在大纲前将 `review_policy` 设为 `"always"` 开启复核。大纲阶段记录这项选择。旧课题没有该字段时保持原流程，已有评审表则继续核对。

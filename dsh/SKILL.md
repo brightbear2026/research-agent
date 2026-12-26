@@ -72,6 +72,8 @@ uv run python tools/check_env.py
 
 专业读者更熟悉英文时保留原词，模型用量和计费写 `token`。新课题保留 `review_policy`、`evidence_policy` 和 `semantic_review`，观察填写 `kind`。核实语义提示，填写 `decisions` 的推理依据与边界。标准、深度档和登记分析问题的快速档逐项核对 `support`，在编辑后按 `references/independent_review.md` 复核必答题，交付时注明独立评审或自审。
 
+保留 `cross_source_review`，按 `references/source_comparison.md` 检查转载、分歧和关键来源。有数值验收标准时在大纲登记 `decision_rule`，综合时填写 `measure` 或 `context_only`。可比读数跨越门槛时保留未决。
+
 ## 4. 交付前
 
 按 `.claude/commands/deep-research.md` 的「阶段六 · 交付」跑完严格 QC（`uv run python tools/qc.py ... --strict`），向用户报告报告位置、`workflow_status` 与核心检查结果、advisory 债务和仍未验证的部分。最终报告在 `<work>/projects/<slug>/report/research_report.html`（以及 `.md`）。

@@ -116,6 +116,8 @@ def format_reading(body: str, nav: list[dict]) -> str:
         "尚未证实": "limit", "证据边界": "limit", "改判条件": "action", "综合分析": "analysis",
         "可能机制": "reason", "另一种解释": "reason", "如何验证": "test", "证据缺口": "limit",
         "为什么": "reason", "证据在哪一章": "locator",
+        "决策门槛": "threshold", "核对结果": "answer", "敏感区间": "analysis",
+        "同源材料": "locator", "证据分歧": "limit", "关键证据": "reason", "如何看待反证": "reason",
         "运行机制": "question", "根因分析": "question", "当前判断": "judgment", "尚未定论": "limit",
         "起始条件": "reason", "过程": "reason", "结果": "reason", "资料范围": "limit",
     }
@@ -238,7 +240,8 @@ def wrap_tables(body_html: str) -> str:
     def wrap(match: re.Match) -> str:
         table = match[1]
         metrics = re.match(r"<table>\s*<thead>\s*<tr>\s*<th>观察值</th>\s*<th>统计口径</th>\s*<th>证据与限制</th>", table)
-        kind = " metric-table" if metrics else ""
+        threshold = re.match(r"<table>\s*<thead>\s*<tr>\s*<th>数据记录</th>\s*<th>读数</th>\s*<th>与门槛对照</th>", table)
+        kind = " metric-table" if metrics else " threshold-table" if threshold else ""
         return f'<div class="table-wrap{kind}" tabindex="0" role="region" aria-label="数据表">{table}</div>'
     return re.sub(
         r"(<table\b.*?</table>)",
