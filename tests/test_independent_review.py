@@ -17,6 +17,7 @@ class ReviewTests(unittest.TestCase):
         scaffold(self.root, False, allowed_parent=self.root.parent)
         self.brief = json.loads((self.root / "sources/delivery_brief.json").read_text())
         self.assertEqual(self.brief["review_policy"], "standard")
+        self.assertIs(self.brief["semantic_review"], True)
         self.chapter = recorded_chapter()
         self.q = self.chapter["research_questions"][0]
         self.q.update(priority="P0", answer="市场规模为 10 亿元")

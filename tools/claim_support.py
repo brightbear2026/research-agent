@@ -113,11 +113,13 @@ def template(records):
 
 
 def validate(records, supplied, result, has_text):
+    """Return valid bindings so an unrelated incomplete row cannot hide another issue."""
+    bindings = []
     errors = result["errors"]
     result["claims"] = sum(len(ctx["units"]) for ctx in records.values())
     if not isinstance(supplied, dict) or set(supplied) != set(records):
         errors.append("support 须覆盖所有已作答的 P0 问题与分析观察")
-        return
+        return bindings
     for key, ctx in records.items():
         row = supplied[key]
         if not isinstance(row, dict) or row.get("context") != ctx:
@@ -129,6 +131,7 @@ def validate(records, supplied, result, has_text):
             continue
         for pos, (unit, check) in enumerate(zip(ctx["units"], checks), 1):
             ref = f"{key}#{pos}"
+            previous = len(errors)
             if not isinstance(check, dict):
                 errors.append(f"{ref} 缺少复核记录")
                 continue
@@ -166,3 +169,6 @@ def validate(records, supplied, result, has_text):
                     result["warnings"].append(f"{ref} 仅核对摘录，保留局限")
                 else:
                     errors.append(f"{ref} 须核对所选原文，摘录命中不能代替复核")
+            if len(errors) == previous:
+                bindings.append((ref, unit, check, source["excerpt"]))
+    return bindings

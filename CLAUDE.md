@@ -9,7 +9,7 @@
 
 ## 关键判断复核
 
-新课题保留交付约定的 `review_policy` 和 `evidence_policy`。分析观察注明 `kind`。有分析问题的快速档也要逐项填写 `support`。有答案的 P0 题须在章节元数据中关联可定位的原始证据。标准和深度档按[评审与定向补研](references/independent_review.md)在编辑完成后生成、填写并核验评审表。交付时说明独立评审或自审、核对范围和仍未解决的问题。
+新课题保留交付约定的 `review_policy`、`evidence_policy` 和 `semantic_review`。复核时逐项查证语义提示，填写 `decisions` 的观察依据和推理边界。分析观察注明 `kind`。有分析问题的快速档也要逐项填写 `support`。有答案的 P0 题须在章节元数据中关联可定位的原始证据。标准和深度档按[评审与定向补研](references/independent_review.md)在编辑完成后生成、填写并核验评审表。交付时说明独立评审或自审、核对范围和仍未解决的问题。
 
 ## 中文术语与翻译
 

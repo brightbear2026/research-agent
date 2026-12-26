@@ -71,7 +71,7 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 
 ## 阶段五 · 确定性组装 + 总编辑
 0. **综合前补研轮**：读 `evidence/research_gaps.md`、各章 `gaps` 与 `data/quality_scorecard.json`（若已有），只挑可能改变章节结论或总论点的缺口补研；补到的证据回写章节草稿与 `.meta.json`，补不到的写进该章"证据边界"。不做与结论无关的扩展检索。
-保留 `evidence_policy`。分析观察填写 `kind`，区分事实、来源自述、研究判断与待验证假设。对已登记的分析问题，按 `references/analysis_review.md` 汇总 `data/analysis_review.json`，在综合摘要逐题放置 `<!-- analysis:D1 -->`。有子问题时用 `addresses` 绑定观察，逐项写 `checks`。把首要决策放在摘要开头。证据不足就说明未决原因，禁止按来源票数选答案。
+保留 `evidence_policy` 和 `semantic_review`。分析观察填写 `kind`，区分事实、来源自述、研究判断与待验证假设。对已登记的分析问题，按 `references/analysis_review.md` 汇总 `data/analysis_review.json`，在综合摘要逐题放置 `<!-- analysis:D1 -->`。有子问题时用 `addresses` 绑定观察，逐项写 `checks`。把首要决策放在摘要开头。证据不足就说明未决原因，禁止按来源票数选答案。
 先按 `references/report_delivery.md` 完成并核证 `report/_synthesis.md`：按必答问题逐题写判断、为什么、证据边界（含改变判断的信号），`merge.py` 会校验结构。
 
 运行 `uv run python tools/terminology.py --root <项目名> --drafts`。先处理明确冲突，再核对待审译法和图中文字。需要改动结论时同步核查原文和章节元数据。
@@ -84,7 +84,7 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 6. 运行：
    `uv run python tools/qc.py --root <项目名> --report <项目名>/report/research_report.md --citation-baseline <项目名>/report/_assembled_report.md --claim-ledger <项目名>/data/claim_ledger.json --skip-links --depth <档位>`
    修复残留源标签、生产过程文字、超长句段、重复结构和引用问题。
-7. 诊断检查通过后，按 `references/independent_review.md` 处理评审。新建标准、深度课题及有分析计划的快速课题先用 `--scan` 查摘录缺口。复核表中的 `support` 要逐项填写原文位置、统计口径和依据。生成表时运行 `uv run python tools/independent_review.py --root <项目名> --prepare`。有独立复核条件并获授权时由 `research-reviewer` 审阅，单人执行时如实标记 self。填写后去掉 `--prepare` 核验。有异议先按题号定向补研，更新证据或披露缺口后重新组装和复核。交付时报告评审方式。
+7. 诊断检查通过后，按 `references/independent_review.md` 处理评审。新建标准、深度课题及有分析计划的快速课题先用 `--scan` 查摘录缺口。复核表中的 `support` 要逐项填写原文位置、统计口径和依据。核对 `semantic_flags`，对照实际选中的原句填写 `qualification`。逐题在 `decisions` 中注明判断与行动用到的观察，以及仍缺哪些条件。生成表时运行 `uv run python tools/independent_review.py --root <项目名> --prepare`。有独立复核条件并获授权时由 `research-reviewer` 审阅，单人执行时如实标记 self。填写后去掉 `--prepare` 核验。有异议先按题号定向补研，更新证据或披露缺口后重新组装和复核。交付时报告评审方式。
 
 → 完成后调用状态机 `advance`。
 

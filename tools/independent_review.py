@@ -9,11 +9,12 @@ import json
 from pathlib import Path
 
 if __package__:
-    from . import analysis_review, claim_support
+    from . import analysis_review, claim_support, semantic_review
     from .source_identity import canonical_url_key
 else:
     import analysis_review
     import claim_support
+    import semantic_review
     from source_identity import canonical_url_key
 
 
@@ -43,6 +44,14 @@ def evidence_policy(brief):
     if brief["evidence_policy"] != "per_claim" or policy(brief) == "legacy":
         raise ValueError("evidence_policy 应为 per_claim，须同时登记 review_policy")
     return "per_claim"
+
+
+def semantic_policy(brief):
+    if "semantic_review" not in brief:
+        return False
+    if brief["semantic_review"] is not True or evidence_policy(brief) != "per_claim":
+        raise ValueError("semantic_review 应为 true，需同时启用 per_claim 分项复核")
+    return True
 
 
 def _text(value):
@@ -93,7 +102,7 @@ def packet(root, *, require_questions=True):
     return digest.hexdigest(), questions
 
 
-def scan(root, brief, *, questions=None, decision=None):
+def _snapshot(root, brief, *, questions=None, decision=None):
     """Read only the current topic. A decision-only scan also works on old archives."""
     if decision:
         questions = {}
@@ -109,7 +118,12 @@ def scan(root, brief, *, questions=None, decision=None):
         if decision not in entries:
             raise ValueError(f"未登记的分析问题 {decision}")
         entries = {decision: entries[decision]}
-    return claim_support.contexts(questions, entries, chapters)
+    return claim_support.contexts(questions, entries, chapters), semantic_review.decisions(entries)
+
+
+def scan(root, brief, *, questions=None, decision=None):
+    records, _ = _snapshot(root, brief, questions=questions, decision=decision)
+    return records
 
 
 def prepare(root):
@@ -122,8 +136,12 @@ def prepare(root):
             "reason": "", "alternative": "", "change_if": "", "search_for": "", "stop_when": "",
         }
     brief = json.loads(local(root, "sources/delivery_brief.json").read_text(encoding="utf-8"))
+    semantic = semantic_policy(brief)
     if evidence_policy(brief):
-        result["support"] = claim_support.template(scan(root, brief, questions=questions))
+        records, decisions = _snapshot(root, brief, questions=questions)
+        result["support"] = claim_support.template(records)
+        if semantic:
+            semantic_review.prepare(result, records, decisions)
     with local(root, FILE).open("x", encoding="utf-8") as out:
         json.dump(result, out, ensure_ascii=False, indent=2)
         out.write("\n")
@@ -141,6 +159,9 @@ def evaluate(root, brief, state, depth):
         evidence = evidence_policy(brief)
         if state.get("outline_evidence_policy", evidence) != evidence:
             raise ValueError("分项核验要求与大纲阶段不一致")
+        semantic = semantic_policy(brief)
+        if state.get("outline_semantic_review", semantic) is not semantic:
+            raise ValueError("语义复核要求与大纲阶段不一致")
         path = local(root, FILE)
         required = rule == "always" or (rule == "standard" and depth != "快速")
         if evidence and brief.get("analysis_plan"):
@@ -167,7 +188,10 @@ def evaluate(root, brief, state, depth):
             if mode == "self":
                 result["warnings"].append("本稿由作者自审，未经独立评审")
         if evidence:
-            claim_support.validate(scan(root, brief, questions=questions), form.get("support"), result, _text)
+            records, decisions = _snapshot(root, brief, questions=questions)
+            bindings = claim_support.validate(records, form.get("support"), result, _text)
+            if semantic:
+                semantic_review.validate(form, records, decisions, bindings, result, _text)
         result["questions"] = len(questions)
         for key, q in questions.items():
             item = items[key]
@@ -205,22 +229,50 @@ def evaluate(root, brief, state, depth):
     return result
 
 
+def demo():
+    """A standalone contrast using the same rule engine as a project scan."""
+    print("模拟案例 · 同一个百分比能支持哪些结论？")
+    source = "试点期间总工时减少 10%。"
+    print(f"摘录　{source}")
+    for claim in ("工时下降 10%", "高峰期可减少 10% 的人手", "工时增加 10%", "所有团队工时都减少 10%"):
+        question = {"answer": claim, "status": "answered", "sources": [{"excerpt": source}]}
+        records = claim_support.contexts({"sample": question}, {}, [])
+        flags = semantic_review.scan(records, {})
+        print(f"\n陈述　{claim}")
+        if flags:
+            for flag in flags:
+                label = "需修正" if flag["level"] == "conflict" else "待复核"
+                print(f"{label}　{flag['reason']}")
+        else:
+            print("未触发规则，仍需核对原文和适用范围。")
+
+
 def main():
     p = argparse.ArgumentParser(description="为本课题的 P0 问题准备复核表，或核验已填记录")
-    p.add_argument("--root", required=True, type=Path)
+    p.add_argument("--root", type=Path, help="课题目录，演示模式无需填写")
     action = p.add_mutually_exclusive_group()
-    action.add_argument("--scan", action="store_true", help="只读检查摘录能否覆盖各项数字，语义须另核原文")
+    action.add_argument("--demo", action="store_true", help="演示相同数字下的语义差异，不读取课题")
+    action.add_argument("--scan", action="store_true", help="只读检查数字、日期和语义差异，需另核原文")
     p.add_argument("--decision", help="仅扫描指定分析问题，如 D1")
     action.add_argument("--prepare", action="store_true", help="生成待填表，不覆盖已有评审")
     args = p.parse_args()
+    if args.demo:
+        if args.root is not None or args.decision is not None:
+            p.error("--demo 不读取课题，请移除 --root 与 --decision")
+        demo()
+        return 0
+    if args.root is None:
+        p.error("请用 --root 指定课题目录")
     root = args.root.resolve()
     try:
         if args.decision and not args.scan:
             p.error("--decision 须与 --scan 一起使用")
         if args.scan:
             brief = json.loads(local(root, "sources/delivery_brief.json").read_text(encoding="utf-8"))
-            records = scan(root, brief, decision=args.decision)
-            summary = {"missing_numbers": [], "missing_dates": [], "records": records}
+            records, decisions = _snapshot(root, brief, decision=args.decision)
+            summary = {"missing_numbers": [], "missing_dates": [],
+                       "semantic_flags": semantic_review.scan(records, decisions),
+                       "decisions": decisions, "records": records}
             for key, ctx in records.items():
                 for unit in ctx["units"]:
                     if unit.get("matches") == []:
