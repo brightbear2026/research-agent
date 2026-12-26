@@ -6,6 +6,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 WORKSTATION_FILES = {"tools/sync_to_obsidian.sh", ".claude/.write-test"}
 LOCAL_FILES = {
+    "trial-plan.json", "trial-reader.html", "trial-key.json", "trial-form.json",
+    "trial-review.json", "trial-result.json", "trial-result.html",
     "glossary.local.md", "independent_review.json", "independent_review.previous.json",
     "research_watch.json", "research-memory.html", "research-index.html",
     "prior_research.md", ".research-workflow.json", "research-benchmark.html",

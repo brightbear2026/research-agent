@@ -65,6 +65,10 @@ Before drafting, try `uv run python tools/terminology.py --root projects/my-topi
 
 For questions about mechanisms or root causes, register a [focus in the outline](references/analysis_review.md). A timeline or a vendor statement alone cannot justify choosing a cause. Authors must show the records, alternatives and a way to test their account. Reviewers still check the underlying sources.
 
+## Compare real reports
+
+[Paired review](references/field_trial.md) presents the same decision from two accepted reports in a randomized order. Reviewers quote both passages and compare subject expertise, reasoning, Chinese readability and usefulness for the decision. The evidence audit separates original sources from archived excerpts. The result page groups edited passages, reconstructed samples, historical pairs and independent runs separately. Use `uv run python tools/field_trial.py --help` for the two steps. Keep plans, keys, reviews and outputs under `deliverables/`.
+
 ## Checks and troubleshooting
 
 Use `uv run python -m tests core` for non-browser tests or `uv run python -m tests` for the full suite. On Linux, use `uv run playwright install --with-deps chromium` if system libraries are missing. If a restricted macOS session rejects Chromium with error 1100, run `uv run python -m tests browser` from a terminal that permits browser startup or use CI.

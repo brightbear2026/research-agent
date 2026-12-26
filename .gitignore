@@ -28,6 +28,13 @@ benchmark-review.json
 independent_review*.json
 glossary.local.md
 benchmark-review-template.json
+trial-plan.json
+trial-reader.html
+trial-key.json
+trial-form.json
+trial-review.json
+trial-result.json
+trial-result.html
 
 # Workstation-only synchronization paths and transient editor probe
 /tools/sync_to_obsidian.sh
