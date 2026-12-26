@@ -37,8 +37,9 @@
 .rel-node.selected rect {stroke:var(--teal);stroke-width:2}
 .rel-steps li.selected {color:var(--teal);font-weight:650}
 @container (max-width:585px) {
-  .rel-steps {display:block}
-  .rel-player {gap:4px 20px}
+  .relation-map {display:flex;flex-direction:column}
+  .rel-steps {display:block;order:1}
+  .rel-player {gap:4px 20px;margin:0 0 12px}
   .rel-player output {flex-basis:100%}
   .rel-scroll {scrollbar-width:thin;margin-bottom:16px}
   .rel-scroll:after {content:"左右滑动查看全图，或按下方顺序阅读";display:block;position:sticky;left:0;margin-top:8px;color:var(--sub);font-size:13px}

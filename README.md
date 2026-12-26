@@ -44,6 +44,13 @@
 
 模拟回放里，自动派单平均省了 6 分钟。沿产业链图看谁负责供货，沿架构图看哪个系统检查库存，再打开时序图点「逐条看」。第 4 步已知缺货，第 7 步终端却显示“已受理”。因果图标出了从派单提速到设备复机之间还缺什么证据。
 
+<details>
+<summary>查看第 4 步，备件库向派单服务返回“暂无现货”</summary>
+
+[![高亮时序图中的第 4 条消息，以及这条消息涉及的两个角色](docs/images/sequence-focus.png)](examples/service-delivery/report/research_report.html?raw=true)
+
+</details>
+
 ## 快速开始
 
 **只想试读？** 在 [HTML 样稿页](examples/helpdesk/report/research_report.html)点击 **Download raw file**，保存后用浏览器打开。试读无需安装依赖、登录模型或配置 API Key。GitHub 网页可能直接显示源码。

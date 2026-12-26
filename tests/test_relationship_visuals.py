@@ -98,6 +98,8 @@ def check_reader(browser, folder):
     page.set_viewport_size({"width": 390, "height": 844})
     seq = page.locator('[data-visual="sequence"]')
     expect(seq.locator(".rel-steps")).to_be_visible()
+    assert seq.evaluate("""fig => fig.querySelector('.rel-player').getBoundingClientRect().top <
+                           fig.querySelector('.rel-steps').getBoundingClientRect().top""")
     seq.locator("[data-read=start]").click()
     for _ in range(3):
         seq.locator("[data-read=next]").click()
@@ -138,7 +140,7 @@ class RelationshipTests(unittest.TestCase):
         self.assertEqual(len(chart.findall('g[@data-edge]')), 4)
         direct = chart.find('g[@data-edge="3"]')
         self.assertEqual((direct.get("data-from"), direct.get("data-to")), ("甲", "丁"))
-        self.assertIn(" H", direct.find("path").get("d"))
+        self.assertGreaterEqual(direct.find("path").get("d").count(" H"), 2)
         self.assertEqual(len(chart.findall('g[@data-node]')), 4)
 
     def test_correlation_is_undirected_and_hypothesis_remains_visibly_labelled(self):
@@ -146,6 +148,7 @@ class RelationshipTests(unittest.TestCase):
         observed = cause.find('g[@class="rel-edge association"]')
         self.assertIsNone(observed.find('path[@class="rel-tip"]'))
         self.assertEqual(len(cause.findall('g[@class="rel-edge hypothesis"]')), 2)
+        self.assertEqual(cause.find('g[@data-node="停机缩短"]').get("class"), "rel-node")
         self.assertIn("备件有货 与 等料更短", cause.findtext("desc"))
         self.assertIn("待验证", cause.findtext("desc"))
         with self.assertRaisesRegex(ValueError, "证据"):

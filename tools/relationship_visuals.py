@@ -200,7 +200,8 @@ def _network(kind, edges):
         for r, node in enumerate(group):
             xy[node] = (round(8+box/2+c*pitch), round(top+(r+.5)*(h-top)/len(group)))
     shapes = []
-    shared = {name for name in rank if sum(name == e[1] for e in main.values()) > 1}
+    # Several hypotheses converging on an outcome do not establish that outcome.
+    shared = {name for name in rank if kind != "causal" and sum(name == e[1] for e in main.values()) > 1}
     if controls:
         shapes.extend([f'<rect class="rel-zone" width="{w}" height="166"/>',
                        _text(12, 19, "控制面", "rel-zone-name", "start"),
@@ -250,8 +251,10 @@ def _network(kind, edges):
             if not j:
                 mid = (start+stop)//2
                 cy = centers[i]
-                d += f" C{start+26},{y} {mid-22},{cy} {mid},{cy}"
-                d += f" C{mid+22},{cy} {stop-26},{ey} {stop},{ey}"
+                # A horizontal span under the label leaves both curves clear of the text.
+                span = min((stop-start)//2-14, _units(label)*4)
+                d += f" C{start+12},{y} {mid-span-8},{cy} {mid-span},{cy} H{mid+span}"
+                d += f" C{mid+span+8},{cy} {stop-14},{ey} {stop},{ey}"
             else:
                 d += f" C{start+42},{y} {stop-42},{ey} {stop},{ey}"
             if node != b:

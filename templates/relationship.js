@@ -29,9 +29,8 @@ document.addEventListener('click', event => {
   steps.forEach((step, i) => step.classList.toggle('selected', n === i));
   all('[data-edge]', map).forEach(edge => edge.classList.toggle('selected', Number(edge.dataset.edge) === n));
   const edge = map.querySelector('.rel-edge.selected');
-  all('[data-node]', map).forEach(node => {
-    node.classList.toggle('selected', active && [edge.dataset.from, edge.dataset.to].includes(node.dataset.node));
-  });
+  const endpoints = active ? [edge.dataset.from, edge.dataset.to] : [];
+  all('[data-node]', map).forEach(node => node.classList.toggle('selected', endpoints.includes(node.dataset.node)));
   map.querySelector('[data-read=start]').textContent = active ? '看全图' : '逐条看';
   for (const action of ['previous', 'next']) {
     const control = map.querySelector('[data-read=' + action + ']');

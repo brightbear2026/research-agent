@@ -37,6 +37,13 @@ Open the [HTML file](examples/helpdesk/report/research_report.html) on GitHub, c
 
 In a [simulated maintenance case](examples/service-delivery/report/research_report.md), dispatch takes six fewer minutes. The [offline HTML report](examples/service-delivery/report/research_report.html?raw=true) maps suppliers and system boundaries, then traces seven messages across five roles. Step through the sequence to see why a ticket can be accepted while a part is unavailable. The final diagram distinguishes controlled comparisons, observed associations and untested explanations.
 
+<details>
+<summary>View the inventory response at step four</summary>
+
+[![The highlighted response says the part is unavailable](docs/images/sequence-focus.png)](examples/service-delivery/report/research_report.html?raw=true)
+
+</details>
+
 ## Run a research project
 
 You need Git, [uv](https://docs.astral.sh/uv/), Python 3.13+ and an agent with web search, file access and command execution. Your agent supplies the model and search services. Their usage limits and charges apply.
