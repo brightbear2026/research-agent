@@ -50,7 +50,8 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 决策需要解释运行过程或追查根因时，在对应 D 项登记 `focus` 为 `mechanism` 或 `root_cause`。研究卡分派起始条件、过程和结果，综合时为观察标注 `stage`、`method`，另写 `verification`。按 `references/analysis_review.md` 核实能区分不同解释的过程记录或对照观察。只有时间先后或单方自述时保留未决，说明缺口和验证方法。
 从启动记录逐项分配必答问题到章节，离开大纲阶段前将章节和题号写入 `sources/delivery_brief.json` 的 `p0_questions`，按 `references/research_quality.md` 下发给研究者。计划模式在大纲确认时一并处理待定取舍，将用户修正同步到启动记录、大纲和检索任务。
 标准和深度报告按 `references/report_visuals.md` 逐章分配图解任务。摘要选能解释核心判断的总览，关键差异、流向、增减、趋势与行动分支在对应章节就近配图，避免重复。先让研究者在草稿中交付带来源的图题及原表，确认统计口径、单位与适用范围。资料不足时明示缺口，不凑图。
-复杂关系、架构、流程、时间轴、象限或竞争格局另行规划 Diagram Design 图，独立制图通常每章不超过 2 张；记录 `fig_id / visual_type / size / detail / profile / source_ids / supports_claim_ids`。简单关系保留 Mermaid 或正文，不机械制图。
+涉及供应和交付、权限与业务执行、多角色交互、原因与结果时，优先按同一份章节原表生成产业链图、架构图、时序图或因果图。先写明每张图要回答的问题，逐个核对箭头与证据。只选择有助于理解本章的图。
+超出内嵌图范围的关系、架构、流程、时间轴、象限或竞争格局另行规划 Diagram Design 图，独立制图通常每章不超过 2 张；记录 `fig_id / visual_type / size / detail / profile / source_ids / supports_claim_ids`。简单关系保留 Mermaid 或正文，不机械制图。
 先产出 `sources/stage3_argument_map.yaml`：研究问题、一句话答案、总论点、3–7 个核心分论点、分论点依赖关系、所需正反证据、承载章节与决策含义。再据此产出三级大纲 `sources/stage3_outline.md`。**不默认套用固定 13 章**；历史、人物、政策、企业等材料只有在支撑核心论点时才独立成章，否则放进最相关章节或证据附件。每章列出：读者问题、一句话结论、在总论证中的作用、依赖/交给相邻章节的问题、交付形态、所需正反证据、预期图表与截图。大纲必须是调研结果，不是预设答案的包装。
 **检索任务类型化**：大纲定稿时为每章编译类型化检索任务清单（写入 `sources/stage3_search_tasks.yaml`，随研究卡下发）：`explore`=章节探索、`refute`=反方/局限/失败案例检索、`pin`=必引原文定向锁定（回到提出方法、数据集、指标的一手来源，不引二手转述）。每条任务带 `task_id / focus / 预期证据`，阶段四登记进章节 `search_tasks` 并回填状态；未完成的 refute 任务终检给补研建议。确实无反证也是合法结果，记录查询即可，不得虚构反证。
 → 完成后调用状态机 `advance`；仅当返回 `needs_confirmation` 时确认。若返回 `stop`（计划模式），在此停止，不得进入阶段四。

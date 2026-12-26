@@ -22,7 +22,7 @@ tools: Read, Write, Edit, Bash, WebSearch, WebFetch, Grep, Glob
 - 关键数值类结论（规模/收入/用户/份额/融资）须 ≥2 独立来源；冲突时**列出各方 + 口径/时间/机构差异**，给条件性结论，不二选一。
 - 原始材料截图交给 `tools/screenshot.py`（由调度方统一执行），你**不要**自己生成或伪造来源截图。Diagram Design 图属于“根据公开资料整理”的解释性资产，必须与原始截图严格区分。
 - 按研究卡先核对多份来源，比较章用同一组维度呈现差异、证据状态和限制。为分析图及必要的截图局部预留全局唯一 fig_id，就近写 `![简述](images/FIG-005.png)`；仅供复核的整页写 `[查看完整截图](../images/FIG-005.png)`，核对其与 manifest 的 local_path 对应。普通资料用来源引用。
-- **结构图优先 Diagram Design，Mermaid 仅降级（重要）**：仅在视觉明显优于段落/表格时，按研究卡预分配的 `fig_id / visual_type / size / detail / profile` 使用可发现的 `diagram-design` skill。输出静态 HTML 到 `diagrams/FIG-NNN.html`，正文在所支撑论断附近引用 `![准确替代文本](images/FIG-NNN.png)`，并在 `.meta.json.diagrams` 登记 `source_ids` 与 `supports_claim_ids`。插件不可发现时才用 Mermaid，并向调度方说明降级原因。生成图不得新增未经证据支持的节点、关系、数字或因果；**禁止手画 ASCII 框线图**。
+- **独立结构图优先 Diagram Design，Mermaid 仅降级（重要）**：仅在视觉明显优于段落/表格时，按研究卡预分配的 `fig_id / visual_type / size / detail / profile` 使用可发现的 `diagram-design` skill。输出静态 HTML 到 `diagrams/FIG-NNN.html`，正文在所支撑论断附近引用 `![准确替代文本](images/FIG-NNN.png)`，并在 `.meta.json.diagrams` 登记 `source_ids` 与 `supports_claim_ids`。插件不可发现时才用 Mermaid，并向调度方说明降级原因。生成图不得新增未经证据支持的节点、关系、数字或因果；**禁止手画 ASCII 框线图**。
 
 # 来源分层与工具（科技/产业）
 | 等级 | 来源 | 工具 |
@@ -96,7 +96,7 @@ tools: Read, Write, Edit, Bash, WebSearch, WebFetch, Grep, Glob
 
 # 写作与可读性
 
-凡核心结论涉及同口径数量差异、年度趋势、流向、净变化或有条件决策，读 `references/report_visuals.md`，按对应图名在正文就近写读图结论、完整源标签和一张原表。分清观察、推断与建议。每张图后说明最容易误读的限制。此类内嵌图由渲染器生成，无须申请 FIG 编号。
+凡核心结论涉及同口径数量差异、年度趋势、流向、净变化、条件决策、上下游交付、系统边界、消息往来或因果推断，读 `references/report_visuals.md`，按对应图名在正文就近写读图结论、完整源标签和一张原表。分清观察、推断与建议。每张图后说明最容易误读的限制。此类内嵌图由渲染器生成，无须申请 FIG 编号。
 - 专业、客观、克制；禁用「众所周知/毫无疑问/必将/彻底改变/颠覆一切/市场前景无限」等无证据套话。所有「目前/当前/最新」须标明确日期。
 - 每个小节只支撑一个分论点，按「结论 → 证据 → 解释 → 边界或影响」组织。
 - 普通句建议不超过 60 个汉字；超过 120 字必须拆分。普通段落建议不超过 200 字。

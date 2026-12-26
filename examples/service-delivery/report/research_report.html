@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>派单快了，设备就能更早复机吗？</title>
+<style>
+:root {
+  --paper:#faf9f5; --ink:#192924; --sub:#52625d; --line:#cbd3cd; --wash:#edf1ec;
+  --teal:#006555; --rust:#a14122; --serif:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --bar:50px; --measure:42em; --wide:52em;
+}
+html[data-theme="dark"] {
+  color-scheme:dark; --paper:#14201e; --ink:#f3f2e9; --sub:#b0bfbb; --line:#394c46;
+  --wash:#1e302b; --teal:#86d7c0; --rust:#ffac89;
+}
+* {box-sizing:border-box}
+html {scroll-padding-top:calc(var(--bar) + 16px)}
+body {margin:0;background:var(--paper);color:var(--ink);font:17px/1.9 var(--sans);overflow-wrap:anywhere}
+a {color:var(--teal);text-underline-offset:.24em;text-decoration-thickness:1px}
+a:hover,button:hover,summary:hover {color:var(--rust)}
+button,input {font:inherit;color:inherit;border:0;background:none;padding:0}
+button,summary {cursor:pointer}
+button {min-height:36px;white-space:nowrap}
+button[aria-pressed="true"] {color:var(--teal);text-decoration:underline;text-underline-offset:5px}
+:focus-visible {outline:2px solid var(--teal);outline-offset:3px}
+[hidden],body:not(.ready) :is(.bar,.fold,#filter),dialog:not([open]) {display:none!important}
+.skip {position:fixed;top:-5em;left:1em;background:var(--paper);z-index:12}
+.skip:focus {top:0}
+.bar {position:sticky;top:0;z-index:6;background:var(--paper);border-bottom:1px solid var(--line)}
+.tools {height:var(--bar);max-width:1480px;padding:0 3vw;display:flex;align-items:center;gap:24px;font-size:14px;margin:auto}
+.current {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sub);text-decoration:none;margin-right:auto}
+#menu {color:var(--teal);font-weight:650}
+#menu:before {content:"";display:inline-block;width:14px;height:7px;border-block:1.5px solid;vertical-align:2px;margin-right:8px}
+#progress {position:absolute;bottom:-1px;height:2px;left:0;width:100%;transform-origin:left;transform:scaleX(0);background:var(--teal)}
+.layout {display:grid;grid-template-columns:clamp(236px,21vw,308px) minmax(0,1fr);max-width:1480px;margin:auto}
+.layout.solo,body.focus .layout {display:block}
+#outline {position:sticky;top:var(--bar);height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));padding:36px 20px 72px 2.6vw;border-right:1px solid var(--line);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;font-size:14px;line-height:1.55;background:var(--paper)}
+#outline a {text-decoration:none;color:var(--sub)}
+#outline a:is(:hover,[aria-current]),.group.active .group-head a {color:var(--teal);font-weight:650}
+#outline .index-title {display:block;color:var(--ink);font:700 20px/1.5 var(--serif);letter-spacing:.08em;margin-bottom:12px}
+#filter {border-bottom:1px solid var(--line);margin:0 0 16px;width:100%;height:38px;border-radius:0;font-size:14px}
+#filter::placeholder {color:var(--sub)}
+.group-head {display:flex;align-items:start;gap:3px}
+.group-head a {display:flex;gap:10px;padding:10px 0;flex:1}
+.group-head a span:first-child:not(:only-child) {flex:none;white-space:nowrap;font:500 13px/1.7 ui-monospace,monospace;color:var(--teal)}
+.group-head a span:last-child {min-width:0;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.group-head a:is(:hover,:focus-visible) span:last-child,.searching .group-head a span:last-child {min-width:0;text-wrap:balance;display:block}
+.fold {flex:0 0 26px}
+.fold:before {content:"";display:inline-block;width:7px;height:7px;border:1px solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin-bottom:2px}
+.fold[aria-expanded="true"]:before {transform:rotate(45deg)}
+.sub {padding:2px 0 8px 12px;margin-left:6px;border-left:1px solid var(--line)}
+.sub a {display:block;padding:6px 2px;font-size:13px}
+.sub .level-3 {padding-left:14px}
+main {width:100%;max-width:calc(var(--wide) + 8vw);min-width:0;padding:42px 4vw 80px;margin:0 auto}
+.mast {border-top:3px solid var(--ink);padding-bottom:19px;border-bottom:1px solid var(--line)}
+.edition,.dialog-head,footer {display:flex;align-items:baseline;justify-content:space-between;gap:1em;font-size:14px;color:var(--sub)}
+.edition {padding:12px 0 25px;font-variant-numeric:tabular-nums}
+.edition span:first-child {color:var(--teal);letter-spacing:.14em;font-weight:650}
+h1,h2,h3,.question,.check-title {text-wrap:pretty;line-break:strict}
+.mast h1 {font:700 clamp(34px,4.1vw,59px)/1.21 var(--serif);letter-spacing:-.025em;margin:0;text-wrap:balance}
+.subtitle {font:500 clamp(18px,1.6vw,24px)/1.6 var(--serif);margin:9px 0 0;color:var(--sub)}
+details {font:14px/1.7 var(--sans);color:var(--sub)}
+summary {color:var(--teal);width:fit-content}
+.scope {margin-top:14px}
+.scope p {margin:6px 0 0}
+article {display:flow-root}
+article > :is(p,ul,ol,blockquote,pre,h3,h4,h5,h6,details) {max-width:var(--measure);margin:1.05em auto}
+article > :is(ul,ol) {padding-left:1.4em}
+article li {margin:.4em 0}
+li::marker {color:var(--teal);font-variant-numeric:tabular-nums}
+article > h1 {font:700 clamp(29px,2.85vw,42px)/1.37 var(--serif);margin:3em 0 1em;border-top:3px solid;padding-top:.68em;text-wrap:balance}
+article > h1.summary {color:var(--teal);font:650 14px/1.55 var(--sans);letter-spacing:.14em;margin:26px 0 12px;border:0;padding:0}
+article > h2 {font:700 clamp(23px,2vw,30px)/1.48 var(--serif);margin:2.4em auto .9em;max-width:714px;text-wrap:pretty}
+article > h3 {font:650 20px/1.6 var(--sans);max-width:714px;padding-top:1.15em;border-top:1px solid var(--line);margin:2em auto .8em}
+article > h4 {margin-top:2em}
+.chapter-links {display:flex;flex-wrap:wrap;gap:1.6em;margin:-8px 0 32px;font-size:14px}
+.chapter-links a {text-decoration:none;border-bottom:1px solid var(--line)}
+article > h2.landmark {font:650 16px/1.6 var(--sans);color:var(--teal);letter-spacing:.08em;border-top:1px solid var(--line);padding-top:.8em;margin-bottom:.5em}
+.chapter-links + .landmark {margin-top:0}
+.chapter-links + .landmark + p {font:600 19px/1.85 var(--serif);max-width:714px;margin-top:.45em}
+article > hr {border:0;border-top:1px solid var(--line);margin:3em auto}
+article > hr:has(+h1) {display:none}
+article > .question, article > .judgment {max-width:none}
+article > .question {font:700 clamp(23px,2.1vw,32px)/1.5 var(--serif);margin:0 auto 10px}
+article > .question strong {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+article > .judgment {margin:0 auto 24px;font-size:1.12em;line-height:1.78}
+.line strong:first-child {color:var(--teal);margin-right:.48em;font-size:.9em;letter-spacing:.03em}
+.line.limit strong:first-child {color:var(--rust)}
+.line.locator {font-size:15px;color:var(--sub);max-width:714px}
+.line.answer {font-weight:550}
+article > .check-title {max-width:714px;margin:2em auto .5em;font:700 22px/1.55 var(--serif);padding-top:18px;border-top:1px solid var(--line)}
+.tag {font-size:.8em;font-weight:600;margin-right:.45em;color:var(--teal)}
+.tag-guess,.tag-dispute {color:var(--rust)}
+body:not(.evidence) .tag-fact {display:none}
+sup.cite {font-size:.69em;line-height:0;vertical-align:.5em;margin:0 .1em;font-variant-numeric:tabular-nums}
+.cite a {text-decoration:none;font-weight:600;padding:3px 2px}
+.cite a:hover,.evidence .cite a {background:var(--wash);text-decoration:underline}
+.cite + .cite:before {content:",";color:var(--teal)}
+article ol:has(>li[id^="ref-"]) {font-size:14px;line-height:1.65;max-width:714px;color:var(--sub);padding-left:2.6em}
+li[id^="ref-"] {padding:10px 0;border-top:1px solid var(--line)}
+li:target {background:var(--wash)}
+blockquote {padding:4px 1.5em;color:var(--sub);font-family:var(--serif)}
+pre,code {font: .91em/1.65 ui-monospace,monospace;background:var(--wash)}
+pre {overflow:auto;padding:16px}
+.timeline {list-style:none;padding:0}
+.timeline li {display:grid;grid-template-columns:minmax(84px,22%) 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.t-time {color:var(--teal);font-weight:600;font-variant-numeric:tabular-nums}
+figure,.mermaid {margin:2.3em 0}
+figure img {display:block;max-width:100%;height:auto;margin:auto}
+figure img[role="button"],.source-capture,.mermaid[role="button"] {cursor:zoom-in}
+.source-capture {display:block;background:var(--wash);padding:12px}
+.source-capture img {max-height:270px;object-fit:contain}
+.source-capture:after {content:"查看完整原图";display:block;font-size:13px;text-align:center;margin-top:6px}
+.source-capture img:target {max-height:none}
+figcaption {border-top:1px solid var(--line);font-size:14px;line-height:1.65;color:var(--sub);padding-top:10px;margin:12px auto}
+figcaption b {color:var(--ink);font-size:15px}
+figcaption details {margin-top:6px}
+.mermaid {overflow:auto;text-align:center;white-space:pre-wrap;font-size:15px}
+.mermaid svg {height:auto}
+.mermaid-wide svg,.mermaid-timeline svg {min-width:1080px}
+.table-wrap {overflow:auto;margin:1.5em 0;max-width:100%}
+.table-wrap:has(thead tr:first-child > *:nth-child(4)) table {min-width:600px}
+.table-wrap:has(thead tr:first-child > *:nth-child(5)) table {min-width:750px}
+.table-wrap:has(thead tr:first-child > *:nth-child(6)) table {min-width:900px}
+.table-wrap:has(thead tr:first-child > *:nth-child(7)) table {min-width:1050px}
+.table-wrap:has(thead tr:first-child > *:nth-child(8)) table {min-width:1200px}
+.table-wrap:has(thead tr:first-child > *:nth-child(9)) table {min-width:1350px}
+.table-wrap:has(thead tr:first-child > *:nth-child(n+10)) table {min-width:1500px}
+table {width:100%;border-collapse:collapse;font-size:15px;line-height:1.68;font-variant-numeric:tabular-nums;border-top:2px solid var(--ink)}
+th,td {border-bottom:1px solid var(--line);padding:12px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th {font-size:14px;color:var(--teal);background:var(--wash);font-weight:650}
+tr:hover td {background:var(--wash)}
+td:first-child {font-weight:550}
+.metric-table th {background:transparent;color:var(--sub);font-weight:500;font-size:13px;padding-block:8px}
+.metric-table td {vertical-align:middle}
+.metric-table td:first-child {font:600 clamp(22px,2vw,30px)/1.35 var(--serif);color:var(--teal);width:20%;font-variant-numeric:tabular-nums;white-space:nowrap}
+.metric-table td:nth-child(2) {width:26%;font-weight:600}
+.metric-table td:last-child {color:var(--sub)}
+.backref {font-size:13px;color:var(--teal);margin-left:10px;min-height:22px}
+.metric-table :is(td,th):first-child {padding-left:0}
+.expand {display:block;margin:-1.6em 0 1em auto;color:var(--teal);font-size:13px}
+footer {margin:4em 0 0;border-top:1px solid var(--line);padding-top:18px;flex-wrap:wrap}
+body:has(dialog[open]) {overflow:hidden}
+dialog {padding:0;border:1px solid var(--line);background:var(--paper);color:var(--ink);max-width:96vw;max-height:94vh;width:96vw}
+dialog[open] {display:flex;flex-direction:column}
+dialog::backdrop {background:rgb(12 23 21 / .64)}
+dialog.reference {width:min(580px,92vw)}
+.dialog-head {padding:10px 20px;align-items:center;border-bottom:1px solid var(--line);color:var(--teal)}
+#viewer-title {margin-right:auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#content {min-height:0;overflow:auto;overscroll-behavior:contain;padding:20px}
+#content img {display:block;max-width:100%;margin:auto;cursor:zoom-in}
+#content img.actual {max-width:none;cursor:zoom-out}
+#content .table-wrap {margin:0;overflow:visible}
+#content th {position:sticky;top:-20px}
+#content .mermaid {cursor:default}
+#content .mermaid svg {width:100%;max-width:none!important}
+#content a {overflow-wrap:anywhere}
+#content .return {margin-top:1.2em;display:block;font-size:14px}
+.linked-original {display:none}
+.linked-original:target {display:block;margin:1em auto;max-width:100%}
+@media screen and (max-width:960px) {
+  .layout {display:block}
+  #outline {position:static;height:auto;max-height:60vh;padding:20px}
+  .ready #outline {position:fixed;z-index:5;top:var(--bar);left:0;width:min(380px,94vw);height:calc(100dvh - var(--bar));max-height:none;padding:22px 22px 70px;border-bottom:1px solid var(--line)}
+  main {padding-top:28px}
+  #filter {font-size:16px}
+}
+@media screen and (max-width:640px) {
+  body {font-size:16px;line-height:1.84}
+  .tools {gap:15px;font-size:13px;padding:0 5vw}
+  .current {font-size:12px}
+  .edition {font-size:12px;padding:10px 0 17px}
+  main {padding:22px 5vw 50px}
+  .mast h1 {font-size:clamp(31px,8.5vw,39px)}
+  .subtitle {font-size:18px}
+  article > h3 {font-size:18px}
+  article > .judgment {font-size:17px}
+  .metric-table :is(table,tbody,tr,td) {display:block;width:100%!important;white-space:normal!important}
+  .metric-table thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .metric-table tr {border-bottom:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:32% 1fr;gap:8px;align-items:center}
+  .metric-table td {padding:0;border:0}
+  .metric-table td:last-child {grid-column:1/-1;font-size:14px}
+  .metric-table td:first-child {font-size:21px}
+  .line strong:first-child {font-size:14px}
+  table {font-size:14px}
+  .table-wrap:not(.metric-table):has(th:nth-child(3)) table {min-width:480px}
+  th,td {padding:9px}
+  .dialog-head,#content {padding:12px}
+  #content th {top:-12px}
+}
+@page {size:A4;margin:16mm 15mm 18mm}
+@media print {
+  html,html[data-theme] {color-scheme:light;--paper:white;--ink:#111;--sub:#333;--teal:#004c42;--line:#a3ada8;--wash:#f2f4f3;--rust:#71331c}
+  .bar,#outline,.expand,.backref,.chapter-links,dialog,.skip,footer,.source-capture:after {display:none!important}
+  body,body:has(dialog[open]) {overflow:visible;font:10.5pt/1.7 var(--sans)}
+  .layout,main {display:block;max-width:none;padding:0}
+  .mast h1 {font-size:28pt}
+  article > h1:not(.summary) {break-before:page;margin-top:0;font-size:21pt}
+  article > h2 {font-size:15pt}
+  article > h3,.check-title {font-size:13pt}
+  h1,h2,h3,h4,.check-title,.question,.mast {break-after:avoid}
+  p,li {orphans:3;widows:3}
+  pre {white-space:pre-wrap}
+  .table-wrap,.mermaid {overflow:visible}
+  .table-wrap table,.mermaid svg {width:100%!important;min-width:0!important;max-width:100%!important}
+  tr,figure,blockquote,.page-break-inside {break-inside:avoid}
+  .page-break {break-before:page}
+  th,td,.metric-table th,figcaption,details {padding:4pt;font-size:8.5pt;line-height:1.45}
+  .metric-table td:first-child {font-size:14pt;white-space:normal}
+  figure img {max-height:185mm;object-fit:contain}
+  .source-capture img {max-height:65mm}
+  a {color:inherit;text-decoration:none}
+  .cite a {color:var(--teal)}
+}
+
+/* Charts and paths share the reader's type and ink in both themes. */
+.visual-index {margin:0 0 12px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.visual-index a {display:block;padding:7px 0 2px;font-size:13px}
+.searching .visual-index {display:none}
+.report-visual {border-block:1px solid var(--line);padding:16px 0 12px;margin:2em auto}
+.viz-label {display:flex;gap:1em;align-items:baseline;font-size:14px;font-weight:650;color:var(--teal)}
+.viz-label span {font-weight:400;color:var(--sub);font-size:13px}
+.viz-label button {margin-left:auto;flex:none;font-weight:400;font-size:13px}
+.report-visual figcaption {border:0;padding:0;margin:8px 0 20px;color:var(--ink);font:700 clamp(19px,2vw,25px)/1.55 var(--serif);text-wrap:pretty}
+.report-visual details {margin-top:16px}
+.viz-plot {overflow:auto;container-type:inline-size;max-width:100%;font-variant-numeric:tabular-nums}
+.viz-plot svg {display:block;margin:auto;width:100%;height:auto;max-width:1160px;fill:var(--ink);font:16px var(--sans);font-variant-numeric:tabular-nums}
+.viz-plot .compact {display:none;font-size:12px;max-width:485px}
+.viz-plot .axis {fill:var(--sub);font-size:.94em}
+.viz-plot :is(.node,.number,.value,.weight) {font-weight:650}
+.viz-plot .number {font-size:1.3em}
+.viz-plot .value {font-size:1.09em}
+.viz-plot .band-0 {fill:var(--teal);opacity:.44}
+.viz-plot .band-1 {fill:var(--rust);opacity:.8}
+.viz-plot .band-2 {fill:var(--sub);opacity:.42}
+.viz-plot .weight {paint-order:stroke;stroke:var(--paper);stroke-width:5px;stroke-linejoin:round}
+.viz-plot :is(.measure-bar,.fall,circle) {fill:var(--teal)}
+.viz-plot .rise {fill:var(--rust)}
+.viz-plot :is(.bridge,.axis-line,.series) {fill:none;stroke:var(--sub)}
+.viz-plot .bridge {stroke-dasharray:4 3}
+.viz-plot .series {stroke:var(--teal);stroke-width:3}
+.viz-plot circle {stroke:var(--paper);stroke-width:2px}
+@container (max-width:619px) {
+  .viz-plot .wide {display:none}
+  .viz-plot .compact {display:block}
+}
+#content .viz-plot {min-width:710px}
+.decision-path {margin:0;padding:0;list-style:none;line-height:1.6}
+.decision-path li {margin:0;display:grid;grid-template-columns:1fr 1fr;column-gap:62px;align-items:center}
+.decision-path .gate {font-weight:650;display:flex;gap:.8em;align-items:baseline}
+.decision-path .gate span {flex:none;white-space:nowrap;color:var(--teal);font-size:.88em}
+.decision-path :is(.exit,.pass) {position:relative;display:flex;align-items:baseline;gap:12px}
+.decision-path b {flex:none;font-size:.85em}
+.decision-path .exit b {color:var(--rust)}
+.decision-path .pass {grid-column:1;padding:16px 0 16px 40px;color:var(--sub);font-size:.92em}
+.decision-path .pass b {color:var(--teal)}
+.decision-path li:last-child .pass {grid-column:1/-1;padding-bottom:0;color:var(--teal);font-weight:650;font-size:1em}
+.exit:before,.pass:before,.trace-path p:not(:last-child):after,.test-path .test:before {content:"";position:absolute;display:block}
+.exit:before {width:40px;left:-54px;top:calc(50% - 5px);height:10px;background:var(--rust);clip-path:polygon(0 44%,78% 44%,78% 0,100% 50%,78% 100%,78% 56%,0 56%)}
+.pass:before,.trace-path p:not(:last-child):after,.test-path .test:before {width:10px;background:var(--teal);clip-path:polygon(44% 0,56% 0,56% calc(100% - 8px),100% calc(100% - 8px),50% 100%,0 calc(100% - 8px),44% calc(100% - 8px))}
+.pass:before {left:4px;top:6px;bottom:6px}
+.trace-path,.test-path {max-width:var(--measure);margin:2em auto;line-height:1.75}
+.trace-path {counter-reset:stage}
+.trace-path p {position:relative;padding:0 0 22px 48px;margin:0;counter-increment:stage}
+.trace-path p:last-child {padding-bottom:0}
+.trace-path p:before {content:counter(stage,decimal-leading-zero);position:absolute;left:0;color:var(--teal);font-weight:650;font-variant-numeric:tabular-nums}
+.trace-path p:after {top:31px;bottom:4px;left:5px}
+.test-path {display:grid;grid-template-columns:1fr 1fr;gap:44px 32px}
+.test-path p {position:relative;margin:0}
+.test-path strong:first-child {display:block;color:var(--teal);margin:0 0 6px;font-size:.93em}
+.test-path p:nth-child(2) strong:first-child {color:var(--rust)}
+.test-path p:not(.test):after {content:"";position:absolute;bottom:-18px;left:50%;width:calc(50% + 16px);height:14px;border-bottom:1px solid var(--sub);border-left:1px solid var(--sub)}
+.test-path p:nth-child(2):after {left:-16px;border-left:0;border-right:1px solid var(--sub)}
+.test-path .test {grid-column:1/-1;background:var(--wash);padding:14px 20px}
+.test-path .test:before {left:calc(50% - 5px);top:-27px;height:25px}
+@container (max-width:574px) {
+  .decision-path {font-size:15px}
+  .decision-path li {column-gap:30px}
+  .decision-path .gate,.decision-path :is(.exit,.pass) {gap:6px}
+  .decision-path .pass {padding-left:23px}
+  .exit:before {left:-27px;width:22px}
+}
+@media(max-width:620px) {
+  .test-path {display:block;border-left:1px solid var(--line);padding-left:18px}
+  .test-path p:not(.test) {margin-bottom:22px}
+  .test-path p:not(.test):after {left:-19px;top:12px;width:12px;height:0;border:0;border-top:1px solid var(--sub)}
+  .test-path .test:before {left:-23px;top:-19px;height:25px}
+  .trace-path p {padding-left:35px}
+}
+@media print {
+  .viz-label button {display:none}
+  .viz-plot {overflow:visible}
+  .viz-plot svg {min-width:0!important}
+  .trace-path,.test-path,.viz-plot {break-inside:avoid}
+}
+.predictions td:first-child {position:relative;padding-right:38px}
+.predictions td:first-child:after {content:"→";position:absolute;right:8px;top:calc(50% - 1em);color:var(--teal);font-size:1.25em}
+.viz-plot .series ~ .value {paint-order:stroke;stroke:var(--paper);stroke-width:4px}/* Relationship diagrams are self-contained. A plain table and a narrow-screen path stay readable offline. */
+.relation-map {--rel-ink:var(--teal);font-variant-numeric:tabular-nums;line-height:1.55}
+#content .viz-plot:has(.relation-map) {min-width:0}
+.rel-scroll {overflow:auto;overscroll-behavior-x:contain;padding:2px}
+.rel-legend {display:flex;align-items:center;gap:10px 24px;flex-wrap:wrap;font-size:14px;margin-bottom:14px}
+.rel-legend span {display:flex;gap:8px;align-items:center}
+.rel-legend span:before {content:"";width:32px;border-top:2px solid var(--rel-ink)}
+.relation-map :is(.control,.hypothesis,.notice) {--rel-ink:var(--rust)}
+.relation-map :is(.association,.reply) {--rel-ink:var(--sub)}
+.rel-legend :is(.control,.hypothesis,.reply):before {border-top-style:dashed}
+.rel-legend :is(.association,.notice):before {border-top:3px dotted var(--rel-ink)}
+.rel-line,.rel-life {fill:none;stroke:var(--rel-ink);stroke-width:2}
+.rel-life {stroke:var(--sub);stroke-dasharray:3 5;stroke-width:1;opacity:.63}
+:is(.control,.hypothesis,.reply) .rel-line {stroke-dasharray:7 5}
+:is(.association,.notice) .rel-line {stroke-linecap:round;stroke-dasharray:1 5;stroke-width:2.5}
+.rel-tip {fill:var(--rel-ink)}
+.rel-zone {fill:var(--wash)}
+.rel-zone-name,.rel-num,.rel-action {font-size:14px;fill:var(--rel-ink);font-weight:550}
+.rel-num {font:600 13px ui-monospace,monospace}
+.rel-action {stroke:var(--paper);stroke-width:6px;paint-order:stroke;stroke-linejoin:round}
+.control .rel-action {stroke:var(--wash)}
+.rel-node rect {fill:var(--paper);stroke:var(--sub);stroke-width:1}
+.rel-node.shared rect {fill:var(--teal);stroke:var(--teal)}
+.rel-node.shared text {fill:var(--paper)}
+.rel-name {font-size:16px;font-weight:600}
+.rel-steps {display:none;padding:0;margin:0;list-style:none;counter-reset:step}
+.rel-steps li {counter-increment:step;display:flex;gap:12px;margin:0;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.rel-steps li:before {content:counter(step,decimal-leading-zero);font-size:13px;color:var(--teal);padding-top:2px}
+.rel-player {display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:8px;margin-top:10px;border-top:1px solid var(--line);font-size:14px}
+.rel-player button {font-size:14px;color:var(--teal)}
+.rel-player button:disabled {opacity:.5;cursor:default}
+.rel-player output {flex:1 1 260px;color:var(--ink)}
+.relation-map.reading .rel-edge:not(.selected) {opacity:.18}
+.relation-map.reading .rel-edge.selected .rel-line {stroke-width:3}
+.relation-map.reading .rel-edge.selected text {font-weight:700}
+.relation-map.reading .rel-node:not(.selected) {opacity:.54}
+.rel-node.selected rect {stroke:var(--teal);stroke-width:2}
+.rel-steps li.selected {color:var(--teal);font-weight:650}
+@container (max-width:585px) {
+  .rel-steps {display:block}
+  .rel-player {gap:4px 20px}
+  .rel-player output {flex-basis:100%}
+  .rel-scroll {scrollbar-width:thin;margin-bottom:16px}
+  .rel-scroll:after {content:"左右滑动查看全图，或按下方顺序阅读";display:block;position:sticky;left:0;margin-top:8px;color:var(--sub);font-size:13px}
+}
+@media print {
+  .rel-steps,.rel-player,.rel-scroll:after {display:none}
+  .rel-scroll {overflow:visible}
+  .relation-map .rel-edge,.relation-map .rel-node {opacity:1!important}
+}</style>
+</head>
+<body id="top">
+<a class="skip" href="#reading">跳到正文</a>
+<header class="bar">
+  <div class="tools">
+<button id="menu" aria-controls="outline" aria-expanded="true">目录</button>    <a class="current" href="#top">派单快了，设备就能更早复机吗？</a>
+    <button id="evidence" aria-pressed="false">证据标记</button>
+    <button id="theme" aria-pressed="false">深色</button>
+    <button id="print">打印</button>
+  </div>
+  <div id="progress"></div>
+</header>
+<div class="layout">
+  <nav id="outline" aria-label="报告目录">
+    <a class="index-title" href="#top">全篇目录</a>
+    <section class="group">
+      <div class="group-head">
+        <a href="#sec-1" title="综合摘要">
+<span>综合摘要</span>
+        </a>
+      </div>
+    </section>
+    <section class="group">
+      <div class="group-head">
+        <a href="#sec-2" title="第 1 章 谁交付系统，谁交付备件">
+<span>01</span><span>谁交付系统，谁交付备件</span>
+        </a>
+      </div>
+    </section>
+    <section class="group">
+      <div class="group-head">
+        <a href="#sec-3" title="第 2 章 谁决定工单发给哪个班组">
+<span>02</span><span>谁决定工单发给哪个班组</span>
+        </a>
+      </div>
+    </section>
+    <section class="group">
+      <div class="group-head">
+        <a href="#sec-4" title="第 3 章 一张缺货工单走到了哪一步">
+<span>03</span><span>一张缺货工单走到了哪一步</span>
+        </a>
+      </div>
+    </section>
+    <section class="group">
+      <div class="group-head">
+        <a href="#sec-5" title="第 4 章 哪些时间确实缩短了">
+<span>04</span><span>哪些时间确实缩短了</span>
+        </a>
+<button class="fold" aria-expanded="true" aria-label="展开或收起哪些时间确实缩短了" aria-controls="list-sec-5"></button>      </div>
+      <div class="sub" id="list-sec-5">
+<a class="level-2" href="#sec-6">核对两批记录</a>
+<a class="level-2" href="#sec-7">下一轮怎样验收</a>
+      </div>
+    </section>
+    <section class="group">
+      <div class="group-head">
+        <a href="#references-section">
+<span>参考文献</span>
+        </a>
+      </div>
+    </section>
+  </nav>
+  <main id="reading">
+    <header class="mast">
+      <div class="edition">
+        <span>模拟研究报告</span>
+      </div>
+      <h1>派单快了，设备就能更早复机吗？</h1>
+<p class="subtitle">从一张缺货工单，看清系统交付与现场维修之间的差距</p>      <details class="scope">
+        <summary>研究范围与版本 · 引用 5 项</summary>
+<p>范围　教学案例。所有单位、记录和试验均为虚构。</p><p>读者　工厂运营负责人、系统架构师和项目经理</p>      </details>
+    </header>
+    <article>
+      <h1 id="sec-1" class="summary">综合摘要</h1>
+<p class="line question"><strong>决策问题</strong> 派单从 8 分钟缩短到 2 分钟，能否承诺每次停机少 6 分钟？</p>
+<p class="line judgment"><strong>研究判断</strong> 暂时不能。模拟回放只测了从报障到派出工单的时间。现场还要等人、等备件、完成维修并试机。缺货时，即使维修人员提前接单，也可能只能等料。<sup class="cite"><a href="#ref-3" aria-label="参考文献 3">3</a></sup><sup class="cite"><a href="#ref-4" aria-label="参考文献 4">4</a></sup><sup class="cite"><a href="#ref-5" aria-label="参考文献 5">5</a></sup></p>
+<p class="line action"><strong>建议行动</strong> 分开验收派单效率和复机时间。先用同一个工单号把受理、领料、维修和复机记录关联起来，再判断哪项改进缩短了停机时间。</p>
+<p class="line limit"><strong>证据边界</strong> 全部数据均为教学模拟。四份回放记录、四张领料单和一条消息记录各自独立，不能拼成同一批维修任务。</p>
+<h1 id="sec-2">第 1 章 谁交付系统，谁交付备件</h1><nav class="chapter-links" aria-label="章内速读"><a href="#sec-3">下一章</a></nav>
+<figure class="report-visual" data-visual="supply" id="visual-1"><div class="viz-label">图 01　产业链图<span>交付方向</span></div><figcaption>工厂从集成商接收系统，维修备件另有供应方<sup class="cite"><a href="#ref-1" aria-label="参考文献 1">1</a></sup></figcaption><div class="viz-plot" role="region" aria-label="产业链图" tabindex="0"><div class="relation-map"><div class="rel-legend"><span class="direct">交付</span></div><div class="rel-scroll" tabindex="0" role="region" aria-label="关系全图"><svg viewBox="0 0 760 204" role="img" aria-labelledby="map-1-title map-1-desc" style="min-width:646px"><title id="map-1-title">工厂从集成商接收系统，维修备件另有供应方</title><desc id="map-1-desc">传感器厂 → 终端厂　交付 · 振动探头。模组厂 → 终端厂　交付 · 通信模组。终端厂 → 集成商　交付 · 采集终端。软件商 → 集成商　交付 · 派单软件。集成商 → 工厂　交付 · 派单系统。备件商 → 工厂　交付 · 维修备件</desc><g data-edge="0" data-from="传感器厂" data-to="终端厂" class="rel-edge direct"><path class="rel-line" d="M112,51 C138,51 144,51 166,51 C188,51 195,46 221,46"/><path class="rel-tip" d="M221,46 l-10,-5 l0,10 Z"/><text class="rel-action" x="166" y="37" text-anchor="middle" dominant-baseline="central">振动探头</text></g><g data-edge="1" data-from="模组厂" data-to="终端厂" class="rel-edge direct"><path class="rel-line" d="M112,153 C138,153 144,102 166,102 C188,102 195,56 221,56"/><path class="rel-tip" d="M221,56 l-10,-5 l0,10 Z"/><text class="rel-action" x="166" y="88" text-anchor="middle" dominant-baseline="central">通信模组</text></g><g data-edge="2" data-from="终端厂" data-to="集成商" class="rel-edge direct"><path class="rel-line" d="M325,51 C351,51 358,51 380,51 C402,51 409,46 435,46"/><path class="rel-tip" d="M435,46 l-10,-5 l0,10 Z"/><text class="rel-action" x="380" y="37" text-anchor="middle" dominant-baseline="central">采集终端</text></g><g data-edge="3" data-from="软件商" data-to="集成商" class="rel-edge direct"><path class="rel-line" d="M325,153 C351,153 358,102 380,102 C402,102 409,56 435,56"/><path class="rel-tip" d="M435,56 l-10,-5 l0,10 Z"/><text class="rel-action" x="380" y="88" text-anchor="middle" dominant-baseline="central">派单软件</text></g><g data-edge="4" data-from="集成商" data-to="工厂" class="rel-edge direct"><path class="rel-line" d="M539,51 C565,51 571,76 593,76 C615,76 622,97 648,97"/><path class="rel-tip" d="M648,97 l-10,-5 l0,10 Z"/><text class="rel-action" x="593" y="62" text-anchor="middle" dominant-baseline="central">派单系统</text></g><g data-edge="5" data-from="备件商" data-to="工厂" class="rel-edge direct"><path class="rel-line" d="M539,153 C565,153 571,127 593,127 C615,127 622,107 648,107"/><path class="rel-tip" d="M648,107 l-10,-5 l0,10 Z"/><text class="rel-action" x="593" y="113" text-anchor="middle" dominant-baseline="central">维修备件</text></g><g class="rel-node" data-node="传感器厂"><rect x="8" y="29" width="104" height="44"/><text class="rel-name" x="60" y="51" text-anchor="middle" dominant-baseline="central">传感器厂</text></g><g class="rel-node shared" data-node="终端厂"><rect x="221" y="29" width="104" height="44"/><text class="rel-name" x="273" y="51" text-anchor="middle" dominant-baseline="central">终端厂</text></g><g class="rel-node" data-node="模组厂"><rect x="8" y="131" width="104" height="44"/><text class="rel-name" x="60" y="153" text-anchor="middle" dominant-baseline="central">模组厂</text></g><g class="rel-node shared" data-node="集成商"><rect x="435" y="29" width="104" height="44"/><text class="rel-name" x="487" y="51" text-anchor="middle" dominant-baseline="central">集成商</text></g><g class="rel-node" data-node="软件商"><rect x="221" y="131" width="104" height="44"/><text class="rel-name" x="273" y="153" text-anchor="middle" dominant-baseline="central">软件商</text></g><g class="rel-node shared" data-node="工厂"><rect x="648" y="80" width="104" height="44"/><text class="rel-name" x="700" y="102" text-anchor="middle" dominant-baseline="central">工厂</text></g><g class="rel-node" data-node="备件商"><rect x="435" y="131" width="104" height="44"/><text class="rel-name" x="487" y="153" text-anchor="middle" dominant-baseline="central">备件商</text></g></svg></div><ol class="rel-steps"><li>传感器厂 → 终端厂　交付 · 振动探头</li><li>模组厂 → 终端厂　交付 · 通信模组</li><li>终端厂 → 集成商　交付 · 采集终端</li><li>软件商 → 集成商　交付 · 派单软件</li><li>集成商 → 工厂　交付 · 派单系统</li><li>备件商 → 工厂　交付 · 维修备件</li></ol></div></div><details><summary>查看原表</summary><div class="table-wrap" tabindex="0" role="region" aria-label="数据表"><table>
+<thead>
+<tr>
+<th>上游</th>
+<th>下游</th>
+<th>交付物</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>传感器厂</td>
+<td>终端厂</td>
+<td>振动探头</td>
+</tr>
+<tr>
+<td>模组厂</td>
+<td>终端厂</td>
+<td>通信模组</td>
+</tr>
+<tr>
+<td>终端厂</td>
+<td>集成商</td>
+<td>采集终端</td>
+</tr>
+<tr>
+<td>软件商</td>
+<td>集成商</td>
+<td>派单软件</td>
+</tr>
+<tr>
+<td>集成商</td>
+<td>工厂</td>
+<td>派单系统</td>
+</tr>
+<tr>
+<td>备件商</td>
+<td>工厂</td>
+<td>维修备件</td>
+</tr>
+</tbody>
+</table></div>
+</details></figure>
+<p>两条路径在工厂汇合。系统通过验收时，备件商可能还没发货。复机时间受两条路径共同影响。图中箭头只表示交付方向，不能据此比较采购额或利润。</p>
+<h1 id="sec-3">第 2 章 谁决定工单发给哪个班组</h1><nav class="chapter-links" aria-label="章内速读"><a href="#sec-4">下一章</a></nav>
+<figure class="report-visual" data-visual="architecture" id="visual-2"><div class="viz-label">图 02　架构图<span>配置与执行</span></div><figcaption>两个入口共用工单网关，派单服务按班次选择维修班组<sup class="cite"><a href="#ref-2" aria-label="参考文献 2">2</a></sup></figcaption><div class="viz-plot" role="region" aria-label="架构图" tabindex="0"><div class="relation-map"><div class="rel-legend"><span class="control">控制面</span><span class="direct">数据面</span></div><div class="rel-scroll" tabindex="0" role="region" aria-label="关系全图"><svg viewBox="0 0 760 420" role="img" aria-labelledby="map-2-title map-2-desc" style="min-width:646px"><title id="map-2-title">两个入口共用工单网关，派单服务按班次选择维修班组</title><desc id="map-2-desc">权限服务 → 工单网关　控制面 · 下发权限。调度中心 → 派单服务　控制面 · 配置班次。现场终端 → 工单网关　数据面 · 上报故障。值班台 → 工单网关　数据面 · 人工补报。工单网关 → 派单服务　数据面 · 转交工单。派单服务 → 备件库　数据面 · 查询库存。派单服务 → 维修班组　数据面 · 发送通知</desc><rect class="rel-zone" width="760" height="166"/><text class="rel-zone-name" x="12" y="19" text-anchor="start" dominant-baseline="central">控制面</text><text class="rel-zone-name" x="12" y="185" text-anchor="start" dominant-baseline="central">数据面</text><g data-edge="0" data-from="权限服务" data-to="工单网关" class="rel-edge control"><path class="rel-line" d="M190,86 C190,106 190,98 190,116 C190,178 273,164 273,288"/><path class="rel-tip" d="M273,296 l5,-10 l-10,0 Z"/><text class="rel-action" x="190" y="119" text-anchor="middle" dominant-baseline="central">下发权限</text></g><g data-edge="1" data-from="调度中心" data-to="派单服务" class="rel-edge control"><path class="rel-line" d="M570,86 C570,106 570,98 570,116 C570,178 487,164 487,288"/><path class="rel-tip" d="M487,296 l5,-10 l-10,0 Z"/><text class="rel-action" x="570" y="119" text-anchor="middle" dominant-baseline="central">配置班次</text></g><g data-edge="2" data-from="现场终端" data-to="工单网关" class="rel-edge direct"><path class="rel-line" d="M112,267 C138,267 144,292 166,292 C188,292 195,313 221,313"/><path class="rel-tip" d="M221,313 l-10,-5 l0,10 Z"/><text class="rel-action" x="166" y="278" text-anchor="middle" dominant-baseline="central">上报故障</text></g><g data-edge="3" data-from="值班台" data-to="工单网关" class="rel-edge direct"><path class="rel-line" d="M112,369 C138,369 144,343 166,343 C188,343 195,323 221,323"/><path class="rel-tip" d="M221,323 l-10,-5 l0,10 Z"/><text class="rel-action" x="166" y="329" text-anchor="middle" dominant-baseline="central">人工补报</text></g><g data-edge="4" data-from="工单网关" data-to="派单服务" class="rel-edge direct"><path class="rel-line" d="M325,318 C351,318 358,318 380,318 C402,318 409,318 435,318"/><path class="rel-tip" d="M435,318 l-10,-5 l0,10 Z"/><text class="rel-action" x="380" y="304" text-anchor="middle" dominant-baseline="central">转交工单</text></g><g data-edge="5" data-from="派单服务" data-to="备件库" class="rel-edge direct"><path class="rel-line" d="M539,313 C565,313 571,292 593,292 C615,292 622,267 648,267"/><path class="rel-tip" d="M648,267 l-10,-5 l0,10 Z"/><text class="rel-action" x="593" y="278" text-anchor="middle" dominant-baseline="central">查询库存</text></g><g data-edge="6" data-from="派单服务" data-to="维修班组" class="rel-edge direct"><path class="rel-line" d="M539,323 C565,323 571,343 593,343 C615,343 622,369 648,369"/><path class="rel-tip" d="M648,369 l-10,-5 l0,10 Z"/><text class="rel-action" x="593" y="329" text-anchor="middle" dominant-baseline="central">发送通知</text></g><g class="rel-node" data-node="现场终端"><rect x="8" y="245" width="104" height="44"/><text class="rel-name" x="60" y="267" text-anchor="middle" dominant-baseline="central">现场终端</text></g><g class="rel-node shared" data-node="工单网关"><rect x="221" y="296" width="104" height="44"/><text class="rel-name" x="273" y="318" text-anchor="middle" dominant-baseline="central">工单网关</text></g><g class="rel-node" data-node="值班台"><rect x="8" y="347" width="104" height="44"/><text class="rel-name" x="60" y="369" text-anchor="middle" dominant-baseline="central">值班台</text></g><g class="rel-node" data-node="派单服务"><rect x="435" y="296" width="104" height="44"/><text class="rel-name" x="487" y="318" text-anchor="middle" dominant-baseline="central">派单服务</text></g><g class="rel-node" data-node="备件库"><rect x="648" y="245" width="104" height="44"/><text class="rel-name" x="700" y="267" text-anchor="middle" dominant-baseline="central">备件库</text></g><g class="rel-node" data-node="维修班组"><rect x="648" y="347" width="104" height="44"/><text class="rel-name" x="700" y="369" text-anchor="middle" dominant-baseline="central">维修班组</text></g><g class="rel-node" data-node="权限服务"><rect x="138" y="42" width="104" height="44"/><text class="rel-name" x="190" y="64" text-anchor="middle" dominant-baseline="central">权限服务</text></g><g class="rel-node" data-node="调度中心"><rect x="518" y="42" width="104" height="44"/><text class="rel-name" x="570" y="64" text-anchor="middle" dominant-baseline="central">调度中心</text></g></svg></div><ol class="rel-steps"><li>权限服务 → 工单网关　控制面 · 下发权限</li><li>调度中心 → 派单服务　控制面 · 配置班次</li><li>现场终端 → 工单网关　数据面 · 上报故障</li><li>值班台 → 工单网关　数据面 · 人工补报</li><li>工单网关 → 派单服务　数据面 · 转交工单</li><li>派单服务 → 备件库　数据面 · 查询库存</li><li>派单服务 → 维修班组　数据面 · 发送通知</li></ol></div></div><details><summary>查看原表</summary><div class="table-wrap" tabindex="0" role="region" aria-label="数据表"><table>
+<thead>
+<tr>
+<th>发起方</th>
+<th>接收方</th>
+<th>交互</th>
+<th>平面</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>权限服务</td>
+<td>工单网关</td>
+<td>下发权限</td>
+<td>控制面</td>
+</tr>
+<tr>
+<td>调度中心</td>
+<td>派单服务</td>
+<td>配置班次</td>
+<td>控制面</td>
+</tr>
+<tr>
+<td>现场终端</td>
+<td>工单网关</td>
+<td>上报故障</td>
+<td>数据面</td>
+</tr>
+<tr>
+<td>值班台</td>
+<td>工单网关</td>
+<td>人工补报</td>
+<td>数据面</td>
+</tr>
+<tr>
+<td>工单网关</td>
+<td>派单服务</td>
+<td>转交工单</td>
+<td>数据面</td>
+</tr>
+<tr>
+<td>派单服务</td>
+<td>备件库</td>
+<td>查询库存</td>
+<td>数据面</td>
+</tr>
+<tr>
+<td>派单服务</td>
+<td>维修班组</td>
+<td>发送通知</td>
+<td>数据面</td>
+</tr>
+</tbody>
+</table></div>
+</details></figure>
+<p>上方是配置关系。权限服务决定哪个入口可以报障，调度中心维护班次。下方是处理工单时的调用关系。网关执行权限检查，派单服务选班组、查库存。返回消息和实际先后顺序见下一图。</p>
+<h1 id="sec-4">第 3 章 一张缺货工单走到了哪一步</h1><nav class="chapter-links" aria-label="章内速读"><a href="#sec-5">下一章</a></nav>
+<figure class="report-visual" data-visual="sequence" id="visual-3"><div class="viz-label">图 03　时序图<span>从上往下读</span></div><figcaption>A17 已经受理，维修班组收到的却是待料通知<sup class="cite"><a href="#ref-3" aria-label="参考文献 3">3</a></sup></figcaption><div class="viz-plot" role="region" aria-label="时序图" tabindex="0"><div class="relation-map"><div class="rel-legend"><span class="direct">请求</span><span class="reply">返回</span><span class="notice">通知</span></div><div class="rel-scroll" tabindex="0" role="region" aria-label="关系全图"><svg viewBox="0 0 760 538" role="img" aria-labelledby="map-3-title map-3-desc" style="min-width:646px"><title id="map-3-title">A17 已经受理，维修班组收到的却是待料通知</title><desc id="map-3-desc">现场终端 → 工单网关　请求 · 上报故障。工单网关 → 派单服务　请求 · 转交工单。派单服务 → 备件库　请求 · 查询库存。备件库 → 派单服务　返回 · 暂无现货。派单服务 → 维修班组　通知 · 通知待料。派单服务 → 工单网关　返回 · 工单待料。工单网关 → 现场终端　返回 · 已受理</desc><path class="rel-life" d="M76,54 V528"/><g class="rel-node" data-node="现场终端"><rect x="8" y="8" width="136" height="44"/><text class="rel-name" x="76" y="30" text-anchor="middle" dominant-baseline="central">现场终端</text></g><path class="rel-life" d="M228,54 V528"/><g class="rel-node" data-node="工单网关"><rect x="160" y="8" width="136" height="44"/><text class="rel-name" x="228" y="30" text-anchor="middle" dominant-baseline="central">工单网关</text></g><path class="rel-life" d="M380,54 V528"/><g class="rel-node" data-node="派单服务"><rect x="312" y="8" width="136" height="44"/><text class="rel-name" x="380" y="30" text-anchor="middle" dominant-baseline="central">派单服务</text></g><path class="rel-life" d="M532,54 V528"/><g class="rel-node" data-node="备件库"><rect x="464" y="8" width="136" height="44"/><text class="rel-name" x="532" y="30" text-anchor="middle" dominant-baseline="central">备件库</text></g><path class="rel-life" d="M684,54 V528"/><g class="rel-node" data-node="维修班组"><rect x="616" y="8" width="136" height="44"/><text class="rel-name" x="684" y="30" text-anchor="middle" dominant-baseline="central">维修班组</text></g><g data-edge="0" data-from="现场终端" data-to="工单网关" class="rel-edge direct"><path class="rel-line" d="M76,112 H221"/><path class="rel-tip" d="M228,112 l-10,-5 l0,10 Z"/><text class="rel-num" x="14" y="106" text-anchor="middle" dominant-baseline="central">01</text><text class="rel-action" x="152" y="97" text-anchor="middle" dominant-baseline="central">上报故障</text></g><g data-edge="1" data-from="工单网关" data-to="派单服务" class="rel-edge direct"><path class="rel-line" d="M228,178 H373"/><path class="rel-tip" d="M380,178 l-10,-5 l0,10 Z"/><text class="rel-num" x="14" y="172" text-anchor="middle" dominant-baseline="central">02</text><text class="rel-action" x="304" y="163" text-anchor="middle" dominant-baseline="central">转交工单</text></g><g data-edge="2" data-from="派单服务" data-to="备件库" class="rel-edge direct"><path class="rel-line" d="M380,244 H525"/><path class="rel-tip" d="M532,244 l-10,-5 l0,10 Z"/><text class="rel-num" x="14" y="238" text-anchor="middle" dominant-baseline="central">03</text><text class="rel-action" x="456" y="229" text-anchor="middle" dominant-baseline="central">查询库存</text></g><g data-edge="3" data-from="备件库" data-to="派单服务" class="rel-edge reply"><path class="rel-line" d="M532,310 H387"/><path class="rel-tip" d="M380,310 l10,5 l0,-10 Z"/><text class="rel-num" x="14" y="304" text-anchor="middle" dominant-baseline="central">04</text><text class="rel-action" x="456" y="295" text-anchor="middle" dominant-baseline="central">暂无现货</text></g><g data-edge="4" data-from="派单服务" data-to="维修班组" class="rel-edge notice"><path class="rel-line" d="M380,376 H677"/><path class="rel-tip" d="M684,376 l-10,-5 l0,10 Z"/><text class="rel-num" x="14" y="370" text-anchor="middle" dominant-baseline="central">05</text><text class="rel-action" x="532" y="361" text-anchor="middle" dominant-baseline="central">通知待料</text></g><g data-edge="5" data-from="派单服务" data-to="工单网关" class="rel-edge reply"><path class="rel-line" d="M380,442 H235"/><path class="rel-tip" d="M228,442 l10,5 l0,-10 Z"/><text class="rel-num" x="14" y="436" text-anchor="middle" dominant-baseline="central">06</text><text class="rel-action" x="304" y="427" text-anchor="middle" dominant-baseline="central">工单待料</text></g><g data-edge="6" data-from="工单网关" data-to="现场终端" class="rel-edge reply"><path class="rel-line" d="M228,508 H83"/><path class="rel-tip" d="M76,508 l10,5 l0,-10 Z"/><text class="rel-num" x="14" y="502" text-anchor="middle" dominant-baseline="central">07</text><text class="rel-action" x="152" y="493" text-anchor="middle" dominant-baseline="central">已受理</text></g></svg></div><ol class="rel-steps"><li>现场终端 → 工单网关　请求 · 上报故障</li><li>工单网关 → 派单服务　请求 · 转交工单</li><li>派单服务 → 备件库　请求 · 查询库存</li><li>备件库 → 派单服务　返回 · 暂无现货</li><li>派单服务 → 维修班组　通知 · 通知待料</li><li>派单服务 → 工单网关　返回 · 工单待料</li><li>工单网关 → 现场终端　返回 · 已受理</li></ol></div></div><details><summary>查看原表</summary><div class="table-wrap" tabindex="0" role="region" aria-label="数据表"><table>
+<thead>
+<tr>
+<th>发送方</th>
+<th>接收方</th>
+<th>消息</th>
+<th>类型</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>现场终端</td>
+<td>工单网关</td>
+<td>上报故障</td>
+<td>请求</td>
+</tr>
+<tr>
+<td>工单网关</td>
+<td>派单服务</td>
+<td>转交工单</td>
+<td>请求</td>
+</tr>
+<tr>
+<td>派单服务</td>
+<td>备件库</td>
+<td>查询库存</td>
+<td>请求</td>
+</tr>
+<tr>
+<td>备件库</td>
+<td>派单服务</td>
+<td>暂无现货</td>
+<td>返回</td>
+</tr>
+<tr>
+<td>派单服务</td>
+<td>维修班组</td>
+<td>通知待料</td>
+<td>通知</td>
+</tr>
+<tr>
+<td>派单服务</td>
+<td>工单网关</td>
+<td>工单待料</td>
+<td>返回</td>
+</tr>
+<tr>
+<td>工单网关</td>
+<td>现场终端</td>
+<td>已受理</td>
+<td>返回</td>
+</tr>
+</tbody>
+</table></div>
+</details></figure>
+<p>第 4 步已知缺货，第 5 步发出待料通知。第 7 步的回执只证明系统接收了这次报障。记录到此为止，无法确认班组何时到场，更无法确认设备何时恢复运行。</p>
+<h1 id="sec-5">第 4 章 哪些时间确实缩短了</h1>
+<figure class="report-visual" data-visual="causal" id="visual-4"><div class="viz-label">图 04　因果图<span>证据与假设</span></div><figcaption>回放支持派单提速，两条路径对复机时间的影响仍待验证<sup class="cite"><a href="#ref-4" aria-label="参考文献 4">4</a></sup><sup class="cite"><a href="#ref-5" aria-label="参考文献 5">5</a></sup></figcaption><div class="viz-plot" role="region" aria-label="因果图" tabindex="0"><div class="relation-map"><div class="rel-legend"><span class="direct">对照支持</span><span class="association">观察相关</span><span class="hypothesis">待验证</span></div><div class="rel-scroll" tabindex="0" role="region" aria-label="关系全图"><svg viewBox="0 0 760 204" role="img" aria-labelledby="map-4-title map-4-desc" style="min-width:646px"><title id="map-4-title">回放支持派单提速，两条路径对复机时间的影响仍待验证</title><desc id="map-4-desc">自动派单 → 派单提速　对照支持 · 同单回放。派单提速 → 停机缩短　待验证 · 提前到场。备件有货 与 等料更短　观察相关 · 同时出现。等料更短 → 停机缩短　待验证 · 提前开工</desc><g data-edge="0" data-from="自动派单" data-to="派单提速" class="rel-edge direct"><path class="rel-line" d="M112,51 C138,51 198,51 220,51 C242,51 302,51 328,51"/><path class="rel-tip" d="M328,51 l-10,-5 l0,10 Z"/><text class="rel-action" x="220" y="37" text-anchor="middle" dominant-baseline="central">同单回放</text></g><g data-edge="1" data-from="派单提速" data-to="停机缩短" class="rel-edge hypothesis"><path class="rel-line" d="M432,51 C458,51 518,76 540,76 C562,76 622,97 648,97"/><path class="rel-tip" d="M648,97 l-10,-5 l0,10 Z"/><text class="rel-action" x="540" y="62" text-anchor="middle" dominant-baseline="central">提前到场</text></g><g data-edge="2" data-from="备件有货" data-to="等料更短" class="rel-edge association"><path class="rel-line" d="M112,153 C138,153 198,153 220,153 C242,153 302,153 328,153"/><text class="rel-action" x="220" y="139" text-anchor="middle" dominant-baseline="central">同时出现</text></g><g data-edge="3" data-from="等料更短" data-to="停机缩短" class="rel-edge hypothesis"><path class="rel-line" d="M432,153 C458,153 518,127 540,127 C562,127 622,107 648,107"/><path class="rel-tip" d="M648,107 l-10,-5 l0,10 Z"/><text class="rel-action" x="540" y="113" text-anchor="middle" dominant-baseline="central">提前开工</text></g><g class="rel-node" data-node="自动派单"><rect x="8" y="29" width="104" height="44"/><text class="rel-name" x="60" y="51" text-anchor="middle" dominant-baseline="central">自动派单</text></g><g class="rel-node" data-node="派单提速"><rect x="328" y="29" width="104" height="44"/><text class="rel-name" x="380" y="51" text-anchor="middle" dominant-baseline="central">派单提速</text></g><g class="rel-node shared" data-node="停机缩短"><rect x="648" y="80" width="104" height="44"/><text class="rel-name" x="700" y="102" text-anchor="middle" dominant-baseline="central">停机缩短</text></g><g class="rel-node" data-node="备件有货"><rect x="8" y="131" width="104" height="44"/><text class="rel-name" x="60" y="153" text-anchor="middle" dominant-baseline="central">备件有货</text></g><g class="rel-node" data-node="等料更短"><rect x="328" y="131" width="104" height="44"/><text class="rel-name" x="380" y="153" text-anchor="middle" dominant-baseline="central">等料更短</text></g></svg></div><ol class="rel-steps"><li>自动派单 → 派单提速　对照支持 · 同单回放</li><li>派单提速 → 停机缩短　待验证 · 提前到场</li><li>备件有货 与 等料更短　观察相关 · 同时出现</li><li>等料更短 → 停机缩短　待验证 · 提前开工</li></ol></div></div><details><summary>查看原表</summary><div class="table-wrap" tabindex="0" role="region" aria-label="数据表"><table>
+<thead>
+<tr>
+<th>因素</th>
+<th>结果</th>
+<th>关系</th>
+<th>证据</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>自动派单</td>
+<td>派单提速</td>
+<td>同单回放</td>
+<td>对照支持</td>
+</tr>
+<tr>
+<td>派单提速</td>
+<td>停机缩短</td>
+<td>提前到场</td>
+<td>待验证</td>
+</tr>
+<tr>
+<td>备件有货</td>
+<td>等料更短</td>
+<td>同时出现</td>
+<td>观察相关</td>
+</tr>
+<tr>
+<td>等料更短</td>
+<td>停机缩短</td>
+<td>提前开工</td>
+<td>待验证</td>
+</tr>
+</tbody>
+</table></div>
+</details></figure>
+<h2 id="sec-6">核对两批记录</h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="数据表"><table>
+<thead>
+<tr>
+<th>数据来自哪里</th>
+<th>对照的两组记录（分钟）</th>
+<th>可以回答什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>同样四份报障记录分别回放两次<sup class="cite"><a href="#ref-4" aria-label="参考文献 4">4</a></sup></td>
+<td>人工派单 7、8、8、9。自动派单 1、2、2、3</td>
+<td>平均派单时间从 8 分钟降到 2 分钟</td>
+</tr>
+<tr>
+<td>另外四张现场领料单<sup class="cite"><a href="#ref-5" aria-label="参考文献 5">5</a></sup></td>
+<td>现货等料 3、5。缺货等料 52、68</td>
+<td>有现货的两单等得更短，未控制故障难度</td>
+</tr>
+</tbody>
+</table></div>
+<p class="line limit"><strong>证据缺口</strong> 两批记录都缺少复机时间。备件有现货的故障也可能更常见、更容易维修。图中的点线只表示观察到的关联，未给它画因果箭头。</p>
+<h2 id="sec-7">下一轮怎样验收</h2>
+<p>先约定复机的判定标准，例如设备试机通过并恢复生产。对同类型故障，分别记录停机、报障、派单、人员到场、备件到位和复机时间。按有无现货分组，比较采用不同派单方式后的总停机时间。</p>
+<p>人员赶路和备件运输可能同时进行。若班组早到 6 分钟，备件仍在路上，开工时间就可能不变。这也是要记录两者到达时刻的原因。</p>
+<p class="line action"><strong>改判条件</strong> 只有补齐可比的现场记录，并确认派单提前确实带来了更早复机，才有依据估算停机时间能缩短多少。</p>
+
+<h2 id="references-section">参考文献</h2><ol>
+<li value="1" id="ref-1">演示工厂. 《交付清单》（集成商交付派单系统。备件商按维修订单另行交付备件。）.</li>
+<li value="2" id="ref-2">演示工厂. 《系统接口清单》（权限由权限服务配置，派单规则由调度中心下发。网关接收两类上报。）.</li>
+<li value="3" id="ref-3">演示工厂. 《工单 A17 消息记录》（上报后查库发现缺货。已发送待料通知，终端收到了受理回执。没有复机记录。）.</li>
+<li value="4" id="ref-4">演示工厂. 《派单回放记录》（同一批四份报障记录分别走两种流程。人工用时为 7、8、8、9 分钟，自动用时为 1、2、2、3 分钟。）.</li>
+<li value="5" id="ref-5">演示工厂. 《领料等待记录》（四张现场工单的等料时长为 3、5、52、68 分钟。前两张有现货，后两张缺货。未记录故障难度或复机时间。）.</li>
+</ol>    </article>
+    <footer><a href="#top">回到篇首</a><span>本报告由研究代理辅助生成。图表来源与证据限制见正文。</span></footer>
+  </main>
+</div>
+<dialog id="viewer" aria-labelledby="viewer-title">
+  <div class="dialog-head"><span id="viewer-title"></span><button id="zoom" hidden>原始尺寸</button><button id="close" autofocus>关闭</button></div>
+  <div id="content" tabindex="0"></div>
+</dialog>
+<script>
+(function(){
+  'use strict';
+  const makeButton = (label, handler) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click', handler);
+    return button;
+  };
+const byId = id => document.getElementById(id);
+const all = (selector, base = document) => Array.from(base.querySelectorAll(selector));
+const root = document.documentElement, body = document.body;
+const menu = byId('menu'), outline = byId('outline'), filter = byId('filter');
+const narrow = matchMedia('(max-width: 960px)');
+const viewer = byId('viewer'), content = byId('content'), zoom = byId('zoom');
+const canPreview = typeof viewer.showModal === 'function';
+const title = document.querySelector('.current'), initialTitle = title.textContent;
+const sections = all('#outline a[href^="#sec-"], #outline a[href="#references-section"]').map(link => ({
+  link, heading: byId(link.hash.slice(1)), group: link.closest('.group')
+})).filter(item => item.heading);
+const groups = all('.group');
+let active = null;
+
+function setOpen(group, open) {
+  const button = group.querySelector('.fold');
+  if (!button) return;
+  button.setAttribute('aria-expanded', String(open));
+  group.querySelector('.sub').hidden = !open;
+}
+function showOutline(show) {
+  if (!outline) return;
+  outline.hidden = !show;
+  menu.setAttribute('aria-expanded', String(show));
+  body.classList.toggle('focus', !show);
+}
+function resetLayout() { showOutline(!narrow.matches); }
+if (outline) {
+  groups.forEach(group => {
+    const fold = group.querySelector('.fold');
+    setOpen(group, groups.length === 1);
+    if (fold) fold.onclick = () => setOpen(group, fold.getAttribute('aria-expanded') !== 'true');
+  });
+  menu.onclick = () => {
+    showOutline(outline.hidden);
+    if (narrow.matches && !outline.hidden) (filter || outline.querySelector('a')).focus();
+  };
+  document.addEventListener('click', event => {
+    if (!narrow.matches || outline.hidden || menu.contains(event.target)) return;
+    if (!outline.contains(event.target) || event.target.closest('a')) showOutline(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || viewer.open) return;
+    if (filter && filter.value) {
+      filter.value = '';
+      filter.dispatchEvent(new Event('input'));
+    } else if (narrow.matches && !outline.hidden) {
+      showOutline(false);
+      menu.focus();
+    }
+  });
+  if (filter) filter.oninput = () => {
+    const term = filter.value.trim().toLowerCase();
+    const matches = node => node.textContent.toLowerCase().includes(term);
+    outline.classList.toggle('searching', Boolean(term));
+    groups.forEach(group => {
+      const whole = matches(group.querySelector('.group-head a'));
+      const children = all('.sub a', group);
+      children.forEach(link => {link.hidden = !whole && !matches(link);});
+      group.hidden = !whole && !children.some(link => !link.hidden);
+      setOpen(group, term ? !group.hidden : groups.length === 1 || (active && active.group === group));
+    });
+    byId('empty').hidden = groups.some(group => !group.hidden);
+  };
+  narrow.addEventListener('change', resetLayout);
+  resetLayout();
+}
+
+function update() {
+  const total = root.scrollHeight - innerHeight;
+  const progress = total > 0 ? Math.max(0, Math.min(scrollY / total, 1)) : 0;
+  byId('progress').style.transform = 'scaleX(' + progress + ')';
+  let low = 0, high = sections.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (sections[mid].heading.getBoundingClientRect().top <= 110) low = mid + 1;
+    else high = mid;
+  }
+  const current = sections[low - 1] || null;
+  if (current === active) return;
+  if (active) {
+    active.link.removeAttribute('aria-current');
+    active.group.classList.remove('active');
+  }
+  const searching = filter && filter.value.trim();
+  if (!searching && (!active || !current || active.group !== current.group)) {
+    if (active && groups.length > 1) setOpen(active.group, false);
+    if (current) setOpen(current.group, true);
+  }
+  active = current;
+  title.textContent = active ? active.heading.textContent : initialTitle;
+  if (!active) return;
+  active.link.setAttribute('aria-current', 'location');
+  active.group.classList.add('active');
+  if (!outline.hidden && !searching && !outline.matches(':hover,:focus-within') && active.link.offsetHeight) {
+    const box = active.link.getBoundingClientRect();
+    if (box.top < 70 || box.bottom > innerHeight - 20) outline.scrollTop += box.top - innerHeight / 3;
+  }
+}
+let pending = false;
+function schedule() {
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(() => { pending = false; update(); });
+}
+addEventListener('scroll', schedule, {passive:true});
+addEventListener('resize', schedule);
+addEventListener('load', schedule);
+document.addEventListener('load', schedule, true);
+byId('print').onclick = () => window.print();
+let closedDetails = [];
+addEventListener('beforeprint', () => {
+  closedDetails = all('main details:not([open])');
+  closedDetails.forEach(node => {node.open = true;});
+});
+addEventListener('afterprint', () => {
+  closedDetails.forEach(node => {node.open = false;});
+  closedDetails = [];
+});
+function theme(dark) {
+  root.dataset.theme = dark ? 'dark' : 'light';
+  byId('theme').setAttribute('aria-pressed', String(dark));
+  byId('theme').textContent = dark ? '浅色' : '深色';
+}
+try { theme(localStorage.getItem('dr-theme') === 'dark'); } catch (_) { theme(false); }
+byId('theme').onclick = () => {
+  theme(root.dataset.theme !== 'dark');
+  try { localStorage.setItem('dr-theme', root.dataset.theme); } catch (_) {}
+};
+byId('evidence').onclick = () => {
+  byId('evidence').setAttribute('aria-pressed', String(body.classList.toggle('evidence')));
+};
+
+// Keep the original link for keyboard navigation, copied URLs and script-free readers.
+const modified = event => event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0;
+function preview(kind, label, node, trigger) {
+  viewer.className = kind;
+  byId('viewer-title').textContent = label;
+  zoom.hidden = kind !== 'image';
+  zoom.textContent = '原始尺寸';
+  content.replaceChildren(node);
+  zoom.onclick = () => {
+    zoom.textContent = node.classList.toggle('actual') ? '适应宽度' : '原始尺寸';
+  };
+  viewer.onclose = () => {
+    content.replaceChildren();
+    zoom.onclick = null;
+    trigger.focus({preventScroll:true});
+  };
+  viewer.showModal();
+  content.scrollTo(0, 0);
+}
+byId('close').onclick = () => viewer.close();
+viewer.onclick = event => {
+  if (event.target !== viewer) return;
+  const box = viewer.getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) viewer.close();
+};
+function cleanClone(node) {
+  const copy = node.cloneNode(true);
+  copy.removeAttribute('id');
+  copy.removeAttribute('role');
+  copy.removeAttribute('tabindex');
+  all('[id]', copy).forEach(el => el.removeAttribute('id'));
+  return copy;
+}
+function activate(node, handler) {
+  node.tabIndex = 0;
+  node.setAttribute('role', 'button');
+  node.addEventListener('click', handler);
+  node.onkeydown = event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    handler(event);
+  };
+}
+if (canPreview) {
+  let lastCitation = null;
+  function showImage(img, trigger) {
+    const copy = cleanClone(img);
+    copy.removeAttribute('class');
+    copy.onclick = () => zoom.click();
+    preview('image', img.alt || '原图', copy, trigger);
+  }
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link || modified(event)) return;
+    if (viewer.contains(link)) {
+      if (link.hash && link.getAttribute('href').startsWith('#')) viewer.close();
+      return;
+    }
+    if (link.closest('sup.cite')) {
+      const ref = byId(link.hash.slice(1));
+      if (!ref) return;
+      event.preventDefault();
+      lastCitation = link;
+      const note = document.createElement('div');
+      const copy = cleanClone(ref);
+      all('button', copy).forEach(btn => btn.remove());
+      all('a', copy).forEach(a => {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        if (/^https?:$/.test(a.protocol) && a.textContent.trim() === a.getAttribute('href')) {
+          a.title = a.href;
+          a.textContent = '查看原文 · ' + a.hostname;
+        }
+      });
+      note.append(...copy.childNodes);
+      const jump = document.createElement('a');
+      jump.href = link.hash;
+      jump.className = 'return';
+      jump.textContent = '在文末查看这条文献';
+      note.append(jump);
+      preview('reference', link.getAttribute('aria-label'), note, link);
+      return;
+    }
+    const img = link.querySelector('img') || (link.hash.startsWith('#original-') && byId(link.hash.slice(1)));
+    if (img && (link.matches('.source-capture') || link.hash.startsWith('#original-'))) {
+      event.preventDefault();
+      showImage(img, link);
+    }
+  });
+  const firstCitations = new Map();
+  all('article sup.cite a').forEach(link => {
+    if (!firstCitations.has(link.hash)) firstCitations.set(link.hash, link);
+  });
+  all('li[id^="ref-"]').forEach(ref => {
+    const first = firstCitations.get('#' + ref.id);
+    if (!first) return;
+    const back = makeButton('返回正文', () => {
+      const source = lastCitation && lastCitation.hash === '#' + ref.id ? lastCitation : first;
+      source.focus({preventScroll:true});
+      source.scrollIntoView({block:'center'});
+    });
+    back.className = 'backref';
+    ref.append(back);
+  });
+  all('article .report-visual').forEach(figure => {
+    const plot = figure.querySelector('.viz-plot');
+    const caption = cleanClone(figure.querySelector('figcaption'));
+    all('sup', caption).forEach(node => node.remove());
+    const button = makeButton('放大图解', () => {
+      const copy = cleanClone(plot);
+      all('svg', copy).forEach(svg => {
+        svg.removeAttribute('aria-labelledby');
+        svg.setAttribute('aria-label', svg.querySelector('desc').textContent);
+      });
+      preview('diagram', caption.textContent, copy, button);
+    });
+    figure.querySelector('.viz-label').append(button);
+  });
+  all('article figure img').forEach(img => {
+    if (!img.closest('a')) activate(img, () => showImage(img, img));
+  });
+  all('article .mermaid').forEach(diagram => {
+    diagram.setAttribute('aria-label', '放大图表');
+    activate(diagram, () => preview('diagram', '图表', cleanClone(diagram), diagram));
+  });
+  all('article .table-wrap:not(.metric-table)').forEach(wrap => {
+    const button = makeButton('展开表格', () => preview('table', '表格', cleanClone(wrap), button));
+    button.className = 'expand';
+    wrap.after(button);
+  });
+}
+const visuals = all('article .report-visual');
+if (outline && visuals.length) {
+  const list = document.createElement('details');
+  list.className = 'visual-index';
+  const label = document.createElement('summary');
+  label.textContent = '按图阅读（' + visuals.length + '）';
+  list.append(label);
+  visuals.forEach((figure, i) => {
+    const a = document.createElement('a');
+    a.href = '#' + figure.id;
+    const title = cleanClone(figure.querySelector('figcaption'));
+    all('sup', title).forEach(node => node.remove());
+    a.textContent = String(i+1).padStart(2, '0') + '　' + title.textContent;
+    list.append(a);
+  });
+  outline.querySelector('.index-title').after(list);
+}
+body.classList.add('ready');
+update();// Bind on the document so a zoomed copy works independently, even after the original is closed.
+all('.relation-map', body).forEach(map => {
+  const player = document.createElement('div');
+  player.className = 'rel-player';
+  const status = document.createElement('output');
+  status.setAttribute('aria-live', 'polite');
+  for (const [action, label] of [['start', '逐条看'], ['previous', '上一条'], ['next', '下一条']]) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.read = action;
+    button.textContent = label;
+    button.hidden = action !== 'start';
+    player.append(button);
+  }
+  player.append(status);
+  map.append(player);
+});
+document.addEventListener('click', event => {
+  const button = event.target.closest('.rel-player button');
+  if (!button) return;
+  const map = button.closest('.relation-map');
+  const steps = all('.rel-steps li', map);
+  const current = steps.findIndex(step => step.classList.contains('selected'));
+  const move = button.dataset.read;
+  const n = move === 'start' ? (current < 0 ? 0 : -1) : current + (move === 'next' ? 1 : -1);
+  if (n < -1 || n >= steps.length) return;
+  const active = n !== -1;
+  map.classList.toggle('reading', active);
+  steps.forEach((step, i) => step.classList.toggle('selected', n === i));
+  all('[data-edge]', map).forEach(edge => edge.classList.toggle('selected', Number(edge.dataset.edge) === n));
+  const edge = map.querySelector('.rel-edge.selected');
+  all('[data-node]', map).forEach(node => {
+    node.classList.toggle('selected', active && [edge.dataset.from, edge.dataset.to].includes(node.dataset.node));
+  });
+  map.querySelector('[data-read=start]').textContent = active ? '看全图' : '逐条看';
+  for (const action of ['previous', 'next']) {
+    const control = map.querySelector('[data-read=' + action + ']');
+    control.hidden = !active;
+    control.disabled = action === 'previous' ? n === 0 : n === steps.length-1;
+    if (active && control === button && control.disabled) map.querySelector('[data-read=start]').focus({preventScroll:true});
+  }
+  const output = map.querySelector('output');
+  output.textContent = active ? (n+1) + ' / ' + steps.length + '　' + steps[n].textContent : '';
+  const scroller = map.querySelector('.rel-scroll');
+  if (active) {
+    const rect = edge.getBoundingClientRect();
+    scroller.scrollLeft += rect.x + rect.width/2 - scroller.getBoundingClientRect().x - scroller.clientWidth/2;
+  } else scroller.scrollLeft = 0;
+});})();
+</script>
+</body>
+</html>
