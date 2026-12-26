@@ -15,11 +15,12 @@ from typing import Any
 import yaml
 
 if __package__:
-    from . import terminology
+    from . import independent_review, terminology
     from .analysis_review import validate_plan
     from .delivery import acceptance
     from .research_quality import planned_questions
 else:
+    import independent_review
     import terminology
     from analysis_review import validate_plan
     from delivery import acceptance
@@ -171,6 +172,8 @@ def advance_state(
             brief = json.loads(brief_path.read_text(encoding="utf-8"))
             if not isinstance(brief, dict):
                 raise ValueError("交付约定须为对象")
+            if "review_policy" in brief:
+                updated["outline_review_policy"] = independent_review.policy(brief)
             if "analysis_plan" in brief:
                 if brief["analysis_plan"] != {}:
                     validate_plan(brief["analysis_plan"])

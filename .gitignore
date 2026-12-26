@@ -25,6 +25,7 @@ prior_research.md
 research-benchmark.html
 research-benchmark.json
 benchmark-review.json
+independent_review*.json
 benchmark-review-template.json
 
 # Workstation-only synchronization paths and transient editor probe

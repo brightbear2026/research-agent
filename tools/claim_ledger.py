@@ -12,6 +12,12 @@ from pathlib import Path
 from typing import Any
 
 
+if __package__:
+    from . import meaning
+else:
+    import meaning
+
+
 LEDGER_VERSION = 2
 # Only used to verify a v1 ledger against its original assembled Markdown.
 _V1_NUMBER_RE = re.compile(
@@ -111,18 +117,25 @@ def _bindings(text: str, *, known: dict | None = None) -> dict[str, list[list[st
     return result
 
 
+def _editor_checks(text: str) -> dict:
+    # Recompute from the authenticated assembly for old and new ledgers alike.
+    return {"meaning_rows": meaning.rows(text),
+            "plain_entities": extract_anchors(text.replace("**", ""))["entities"]}
+
+
 def audit_baseline(ledger: dict, text: str) -> dict:
     """Never read paths supplied by an old ledger. Use the caller's local baseline."""
     version = ledger.get("ledger_version")
     if version == 1:
         if extract_anchors(text, number_re=_V1_NUMBER_RE) != ledger.get("baseline_anchors"):
             raise ValueError("旧声明账本与组装稿不一致，请从原稿重新核实")
-        return {**ledger, "baseline_anchors": extract_anchors(text), "bindings": _bindings(text)}
+        return {**ledger, "baseline_anchors": extract_anchors(text), "bindings": _bindings(text),
+                **_editor_checks(text)}
     if version != LEDGER_VERSION or ledger.get("baseline_digest") != hashlib.sha256(text.encode()).hexdigest():
         raise ValueError("声明账本与组装稿版本不一致，请核实编辑基线")
     if ledger.get("bindings") != _bindings(text) or ledger.get("baseline_anchors") != extract_anchors(text):
         raise ValueError("声明账本的逐句对应关系或事实锚点与组装稿不一致")
-    return ledger
+    return {**ledger, **_editor_checks(text)}
 
 
 def _citation_contexts(text: str) -> list[dict[str, Any]]:
@@ -177,6 +190,7 @@ def build_ledger(baseline_text: str, chapters: Any, baseline_path: str = "") -> 
         "baseline_path": baseline_path,
         "baseline_digest": hashlib.sha256(baseline_text.encode()).hexdigest(),
         "bindings": _bindings(baseline_text),
+        **_editor_checks(baseline_text),
         "baseline_anchors": extract_anchors(baseline_text),
         "citation_contexts": _citation_contexts(baseline_text),
         "claims": _meta_claims(chapters),
@@ -196,12 +210,26 @@ def audit_text(final_text: str, ledger: dict[str, Any]) -> dict[str, list[str]]:
     for key, label in (("numbers", "数字/数量"), ("dates", "日期"), ("entities", "实体")):
         old = set(baseline.get(key, []))
         new = set(final.get(key, []))
+        if key == "entities" and "plain_entities" in ledger:
+            # Bold markers can split a Chinese organization name in two.
+            old = set(ledger["plain_entities"])
+            new = set(extract_anchors(final_text.replace("**", ""))["entities"])
         introduced = sorted(new - old)
         removed = sorted(old - new)
         if introduced:
             errors.append(f"编辑阶段引入组装稿不存在的{label}：{introduced[:20]}")
         if removed:
             warnings.append(f"编辑阶段删除了{label}锚点：{removed[:20]}")
+
+    rows = ledger.get("meaning_rows")
+    if rows is not None:
+        if not isinstance(rows, list) or not all(
+            isinstance(r, list) and len(r) == 2 and type(r[0]) is int and isinstance(r[1], str) for r in rows
+        ):
+            raise ValueError("声明账本的语义核对记录格式错误")
+        errors.extend(meaning.compare(rows, meaning.rows(final_text)))
+    else:
+        warnings.append("缺少语义核对记录，请提供 --baseline 组装稿")
 
     frozen = ledger.get("bindings")
     if isinstance(frozen, dict):

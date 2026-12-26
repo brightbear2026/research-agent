@@ -121,6 +121,12 @@ def fingerprint(root: Path) -> str:
         raise ValueError("术语表位于课题目录外")
     if glossary.is_file() and structured(glossary.read_text(encoding="utf-8-sig")):
         paths.add(glossary)
+    # Preserve old acceptance digests when the project has never recorded a review.
+    review = root / "data/independent_review.json"
+    if review.is_symlink():
+        raise ValueError("评审记录不能是符号链接")
+    if review.is_file():
+        paths.add(review)
     if html.is_file():
         doc = _Document(html.read_text(encoding="utf-8"))
         paths.update(_local_images(doc, html, root))

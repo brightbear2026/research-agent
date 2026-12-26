@@ -80,6 +80,8 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 6. 运行：
    `uv run python tools/qc.py --root <项目名> --report <项目名>/report/research_report.md --citation-baseline <项目名>/report/_assembled_report.md --claim-ledger <项目名>/data/claim_ledger.json --skip-links --depth <档位>`
    修复残留源标签、生产过程文字、超长句段、重复结构和引用问题。
+7. 诊断检查通过后，按 `references/independent_review.md` 处理评审。新建标准、深度课题运行 `uv run python tools/independent_review.py --root <项目名> --prepare`。有独立复核条件并获授权时由 `research-reviewer` 审阅，单人执行时如实标记 self。填写后去掉 `--prepare` 核验。有异议先按题号定向补研，更新证据或披露缺口后重新组装和复核。交付时报告评审方式。
+
 → 完成后调用状态机 `advance`。
 
 ## 阶段六 · 交付
