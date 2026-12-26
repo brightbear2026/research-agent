@@ -30,7 +30,7 @@
 
 ## 复现页面和截图
 
-在仓库根目录运行以下命令。第一条只需要 Python 依赖。第二条需要 Chromium 和中文字体，使用 Playwright 在断网的浏览器上下文中打开这份公开报告、点击引用、切换深色模式并验证移动端目录。
+在仓库根目录运行以下命令。前两条只需要 Python 依赖。最后一条需要 Chromium 和中文字体，使用 Playwright 在断网的浏览器上下文中打开这份公开报告、点击引用、切换深色模式并验证移动端目录。
 
 ```bash
 uv run python tools/render_html.py examples/helpdesk/report/research_report.md

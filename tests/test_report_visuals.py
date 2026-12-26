@@ -39,6 +39,7 @@ STEPS = """**决策图** 小范围试排前先检查负荷[1]
 class VisualTests(unittest.TestCase):
     def test_flow_totals_and_widths_are_derived_from_rows(self):
         result = render(FLOW)
+        self.assertEqual(render(FLOW.replace("\n", "\r\n")), result)
         self.assertEqual(result.count("<table>"), 1)
         self.assertEqual(result.count('role="img"'), 2)
         self.assertIn("<summary>查看原表</summary>", result)
@@ -76,6 +77,7 @@ class VisualTests(unittest.TestCase):
         self.assertIn('<div class="pass"><b>是</b>试排', result)
         self.assertNotIn("<svg", result)
         for invalid in (STEPS.replace("继续", "试排"), STEPS.replace("|试排|", "|继续|"),
+                        STEPS.replace("补记录", "继续"),
                         STEPS.replace("|满足时|不满足时|", "|不满足时|满足时|")):
             with self.assertRaises(ValueError):
                 render(invalid)

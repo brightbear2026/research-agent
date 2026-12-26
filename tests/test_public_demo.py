@@ -58,8 +58,10 @@ def capture_demo(folder: Path):
             expect(page.locator("html")).to_have_attribute("data-theme", "dark")
             page.locator("#outline .group-head a").filter(has_text="节省的时间").click()
             expect(page.locator("#outline a[aria-current]")).to_contain_text("节省的时间去了哪里")
-            bottom = page.locator('[data-visual="waterfall"]').evaluate(
-                "t => Math.min(innerHeight-10, t.getBoundingClientRect().bottom)")
+            page.locator("h2", has_text="按同一口径计算人工投入").evaluate(
+                "t => t.scrollIntoView({block:'start'})")
+            bottom = page.locator('[data-visual="waterfall"]').evaluate("t => t.getBoundingClientRect().bottom")
+            assert 0 < bottom <= 860, "深色模式截图未完整包含瀑布图"
             page.screenshot(path=folder / "chapter.png", animations="disabled",
                             clip={"x": 0, "y": 0, "width": 1180, "height": bottom + 10})
             page.locator("#theme").click()
@@ -109,6 +111,9 @@ def capture_demo(folder: Path):
             expect(page.locator("#outline")).to_be_hidden()
             expect(page.locator(".decision-path")).to_be_in_viewport()
             check_plots("compact")
+            assert page.locator(".gate span").evaluate_all(
+                "nodes => nodes.length === 3 && nodes.every(n => n.offsetHeight < 30)"
+            ), "决策步骤编号不应折行"
             page.locator(".decision-path").screenshot(path=folder / "mobile.png")
             page.evaluate("window.scrollTo(0,0)")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "窄屏正文超出视口"
@@ -128,6 +133,11 @@ def capture_demo(folder: Path):
                 expect(mobile.locator("#viewer")).to_be_visible()
                 expect(mobile.locator("#content a").first).to_have_text(name)
                 mobile.locator("#close").click()
+            mobile.set_viewport_size({"width": 1180, "height": 870})
+            for selector, name in ((".trace-path", "trace"), (".test-path", "verification")):
+                section = mobile.locator(selector)
+                section.evaluate("el => el.scrollIntoView({block:'center'})")
+                section.screenshot(path=folder / (name + ".png"), animations="disabled")
             assert not errors, errors
         finally:
             browser.close()

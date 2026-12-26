@@ -365,8 +365,7 @@ def main() -> int:
     try:
         ledger = build_ledger(assembled, chapter_meta, str(report_md))
         if ledger.get("visual_rows"):
-            report_visuals.illustrate(report_visuals.MarkdownIt("commonmark").enable("table"),
-                                      body, {str(n) for n in num_to_row})
+            report_visuals.validate(body, {str(n) for n in num_to_row})
     except ValueError as exc:
         sys.exit(f"✗ 请核对图表和原始数据：{exc}")
     report_md.parent.mkdir(parents=True, exist_ok=True)

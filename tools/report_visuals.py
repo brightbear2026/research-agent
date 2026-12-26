@@ -9,6 +9,7 @@ from unicodedata import east_asian_width
 
 from markdown_it import MarkdownIt
 from markdown_it.rules_block.table import escapedSplit
+from markdown_it.token import Token
 
 KINDS = {"流向图": "flow", "瀑布图": "waterfall", "对比图": "bars", "趋势图": "trend", "决策图": "decision"}
 MARK = re.compile(r"^\*\*(" + "|".join(KINDS) + r")\*\*\s*(.*)$", re.S)
@@ -19,7 +20,7 @@ UNIT = re.compile(r".+[（(]([^()（）]{1,12})[）)]$")
 
 def _blocks(tokens, text):
     """Use block tokens so code examples, quotes and ordinary tables are left alone."""
-    lines = text.split("\n")
+    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
     for i, t in enumerate(tokens):
         if t.type != "paragraph_open" or t.level != 0:
             continue
@@ -51,6 +52,11 @@ def _blocks(tokens, text):
             elif token.type == "table_close":
                 yield i, j, name, caption, rows
                 break
+
+
+def validate(text, citations):
+    """Validate marked charts against the resolved chapter references before writing files."""
+    illustrate(MarkdownIt("commonmark", {"html": True}).enable("table"), text, citations)
 
 
 def signatures(text):
@@ -208,8 +214,8 @@ def _decision(rows):
     parts = ['<ol class="decision-path">']
     for i, (condition, yes, no) in enumerate(rows):
         last = i == len(rows)-1
-        if (yes == "继续") == last:
-            raise ValueError("决策图中间步骤满足时填“继续”，末步给出明确行动")
+        if (yes == "继续") == last or no == "继续":
+            raise ValueError("决策图只有中间步骤满足时可填“继续”，其他分支须给出明确行动")
         parts.append(f'<li><div class="gate"><span>{i+1:02d}</span>{escape(condition)}</div>'
                      f'<div class="exit"><b>否</b>{escape(no)}</div>'
                      f'<div class="pass"><b>是</b>{escape(yes)}</div></li>')
@@ -224,7 +230,7 @@ def _graphic(kind, rows, headers, n, title):
     values = [_number(row[-1]) for row in rows]
     if any(_width(row[0]) > 14 for row in rows):
         raise ValueError("图中标签过长，请缩写到七个汉字以内")
-    if kind == "flow" and any(_width(text)>14 for text in headers[:2]+[row[1] for row in rows]):
+    if kind == "flow" and any(_width(text) > 14 for text in headers[:2] + [row[1] for row in rows]):
         raise ValueError("流向标签请缩写到七个汉字以内")
     size = max(_width(_fmt(v)) for v in values)
     if kind == "flow":
@@ -252,7 +258,6 @@ def _graphic(kind, rows, headers, n, title):
 
 def illustrate(md, text, citations):
     """Replace only marked paragraphs and their immediate tables, retaining the real table."""
-    from markdown_it.token import Token
     env = {}
     tokens = md.parse(text, env)
     blocks = list(_blocks(tokens, text))
