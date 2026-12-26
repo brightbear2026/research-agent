@@ -214,7 +214,91 @@ dialog.reference {width:min(580px,92vw)}
   .source-capture img {max-height:65mm}
   a {color:inherit;text-decoration:none}
   .cite a {color:var(--teal)}
-}</style>
+}
+
+/* Charts and paths share the reader's type and ink in both themes. */
+.visual-index {margin:0 0 12px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.visual-index a {display:block;padding:7px 0 2px;font-size:13px}
+.searching .visual-index {display:none}
+.report-visual {border-block:1px solid var(--line);padding:16px 0 12px;margin:2em auto}
+.viz-label {display:flex;gap:1em;align-items:baseline;font-size:14px;font-weight:650;color:var(--teal)}
+.viz-label span {font-weight:400;color:var(--sub);font-size:13px}
+.viz-label button {margin-left:auto;flex:none;font-weight:400;font-size:13px}
+.report-visual figcaption {border:0;padding:0;margin:8px 0 20px;color:var(--ink);font:700 clamp(19px,2vw,25px)/1.55 var(--serif);text-wrap:pretty}
+.report-visual details {margin-top:16px}
+.viz-plot {overflow:auto;container-type:inline-size;max-width:100%;font-variant-numeric:tabular-nums}
+.viz-plot svg {display:block;margin:auto;width:100%;height:auto;max-width:1160px;fill:var(--ink);font:16px var(--sans);font-variant-numeric:tabular-nums}
+.viz-plot .compact {display:none;font-size:12px;max-width:485px}
+.viz-plot .axis {fill:var(--sub);font-size:.94em}
+.viz-plot :is(.node,.number,.value,.weight) {font-weight:650}
+.viz-plot .number {font-size:1.3em}
+.viz-plot .value {font-size:1.09em}
+.viz-plot .band-0 {fill:var(--teal);opacity:.44}
+.viz-plot .band-1 {fill:var(--rust);opacity:.8}
+.viz-plot .band-2 {fill:var(--sub);opacity:.42}
+.viz-plot .weight {paint-order:stroke;stroke:var(--paper);stroke-width:5px;stroke-linejoin:round}
+.viz-plot :is(.measure-bar,.fall,circle) {fill:var(--teal)}
+.viz-plot .rise {fill:var(--rust)}
+.viz-plot :is(.bridge,.axis-line,.series) {fill:none;stroke:var(--sub)}
+.viz-plot .bridge {stroke-dasharray:4 3}
+.viz-plot .series {stroke:var(--teal);stroke-width:3}
+.viz-plot circle {stroke:var(--paper);stroke-width:2px}
+@container (max-width:619px) {
+  .viz-plot .wide {display:none}
+  .viz-plot .compact {display:block}
+}
+#content .viz-plot {min-width:710px}
+.decision-path {margin:0;padding:0;list-style:none;line-height:1.6}
+.decision-path li {margin:0;display:grid;grid-template-columns:1fr 1fr;column-gap:62px;align-items:center}
+.decision-path .gate {font-weight:650;display:flex;gap:.8em;align-items:baseline}
+.gate span {color:var(--teal);font-size:.88em}
+.decision-path :is(.exit,.pass) {position:relative;display:flex;align-items:baseline;gap:12px}
+.decision-path b {flex:none;font-size:.85em}
+.decision-path .exit b {color:var(--rust)}
+.decision-path .pass {grid-column:1;padding:16px 0 16px 40px;color:var(--sub);font-size:.92em}
+.decision-path .pass b {color:var(--teal)}
+.decision-path li:last-child .pass {grid-column:1/-1;padding-bottom:0;color:var(--teal);font-weight:650;font-size:1em}
+.exit:before,.pass:before,.trace-path p:not(:last-child):after,.test-path .test:before {content:"";position:absolute;display:block}
+.exit:before {width:40px;left:-54px;top:calc(50% - 5px);height:10px;background:var(--rust);clip-path:polygon(0 44%,78% 44%,78% 0,100% 50%,78% 100%,78% 56%,0 56%)}
+.pass:before,.trace-path p:not(:last-child):after,.test-path .test:before {width:10px;background:var(--teal);clip-path:polygon(44% 0,56% 0,56% calc(100% - 8px),100% calc(100% - 8px),50% 100%,0 calc(100% - 8px),44% calc(100% - 8px))}
+.pass:before {left:4px;top:6px;bottom:6px}
+.trace-path,.test-path {max-width:var(--measure);margin:2em auto;line-height:1.75}
+.trace-path {counter-reset:stage}
+.trace-path p {position:relative;padding:0 0 22px 48px;margin:0;counter-increment:stage}
+.trace-path p:last-child {padding-bottom:0}
+.trace-path p:before {content:counter(stage,decimal-leading-zero);position:absolute;left:0;color:var(--teal);font-weight:650;font-variant-numeric:tabular-nums}
+.trace-path p:after {top:31px;bottom:4px;left:5px}
+.test-path {display:grid;grid-template-columns:1fr 1fr;gap:44px 32px}
+.test-path p {position:relative;margin:0}
+.test-path strong:first-child {display:block;color:var(--teal);margin:0 0 6px;font-size:.93em}
+.test-path p:nth-child(2) strong:first-child {color:var(--rust)}
+.test-path p:not(.test):after {content:"";position:absolute;bottom:-18px;left:50%;width:calc(50% + 16px);height:14px;border-bottom:1px solid var(--sub);border-left:1px solid var(--sub)}
+.test-path p:nth-child(2):after {left:-16px;border-left:0;border-right:1px solid var(--sub)}
+.test-path .test {grid-column:1/-1;background:var(--wash);padding:14px 20px}
+.test-path .test:before {left:calc(50% - 5px);top:-27px;height:25px}
+@container (max-width:574px) {
+  .decision-path {font-size:15px}
+  .decision-path li {column-gap:30px}
+  .decision-path .gate,.decision-path :is(.exit,.pass) {gap:6px}
+  .decision-path .pass {padding-left:23px}
+  .exit:before {left:-27px;width:22px}
+}
+@media(max-width:620px) {
+  .test-path {display:block;border-left:1px solid var(--line);padding-left:18px}
+  .test-path p:not(.test) {margin-bottom:22px}
+  .test-path p:not(.test):after {left:-19px;top:12px;width:12px;height:0;border:0;border-top:1px solid var(--sub)}
+  .test-path .test:before {left:-23px;top:-19px;height:25px}
+  .trace-path p {padding-left:35px}
+}
+@media print {
+  .viz-label button {display:none}
+  .viz-plot {overflow:visible}
+  .viz-plot svg {min-width:0!important}
+  .trace-path,.test-path,.viz-plot {break-inside:avoid}
+}
+.predictions td:first-child {position:relative;padding-right:38px}
+.predictions td:first-child:after {content:"→";position:absolute;right:8px;top:calc(50% - 1em);color:var(--teal);font-size:1.25em}
+.viz-plot .series ~ .value {paint-order:stroke;stroke:var(--paper);stroke-width:4px}</style>
 </head>
 <body id="top">
 <a class="skip" href="#reading">跳到正文</a>
@@ -256,15 +340,17 @@ dialog.reference {width:min(580px,92vw)}
 <p>以下为教学用模拟数据，未开展真实排班试验。</p>
 <p class="line question"><strong>运行机制</strong> 自动关单节省的工时，能让晚班少排一人吗？</p>
 <p class="line limit"><strong>尚未定论</strong> 这批工单一共省下 10 人时。能否从晚班减掉一个岗位，取决于这些时间省在什么时候。</p>
-<p class="line reason"><strong>起始条件</strong> 1,000 张工单中，系统首次自动关闭了 720 张，其余 280 张转给人工。<sup class="cite"><a href="#ref-1" aria-label="参考文献 1">1</a></sup>（过程记录）</p>
+<div class="trace-path" role="group" aria-label="观察顺序"><p class="line reason"><strong>起始条件</strong> 1,000 张工单中，系统首次自动关闭了 720 张，其余 280 张转给人工。<sup class="cite"><a href="#ref-1" aria-label="参考文献 1">1</a></sup>（过程记录）</p>
 <p class="line reason"><strong>过程</strong> 自动关闭的工单中，90 张在七天内重开，又回到人工队列。<sup class="cite"><a href="#ref-1" aria-label="参考文献 1">1</a></sup>（过程记录）</p>
 <p class="line reason"><strong>过程</strong> 初次处理从 100 人时降到 56 人时。重开的工单又用了 30 人时，抽检另用 4 人时。<sup class="cite"><a href="#ref-2" aria-label="参考文献 2">2</a></sup>（对照观察）</p>
 <p class="line reason"><strong>结果</strong> 计入返工和抽检后，人工合计用了 90 人时，比全人工流程少 10%。<sup class="cite"><a href="#ref-2" aria-label="参考文献 2">2</a></sup>（对照观察）</p>
+</div>
 <p>两种流程处理同一批工单。总工时能说明工作量的变化，排班还要看同一时刻有多少人需要服务。</p>
 <p class="line limit"><strong>证据缺口</strong> 两张表都没有按时段记录来单、返工和等待时间。</p>
-<p><strong>待检验的解释 1</strong> 晚高峰也省下了足够的工时。 在来单量和难度相近的晚班，少排一人后，等候时间和积压量仍能达标。</p>
+<div class="test-path" role="group" aria-label="对照两种解释"><p><strong>待检验的解释 1</strong> 晚高峰也省下了足够的工时。 在来单量和难度相近的晚班，少排一人后，等候时间和积压量仍能达标。</p>
 <p><strong>待检验的解释 2</strong> 节省的工时分散在全天，晚高峰仍有大量工单需要人工处理。 少排一人后，即使全天总工时下降，晚高峰仍会出现超时或积压。</p>
 <p class="line test"><strong>如何验证</strong> 按半小时统计来单、重开和处理时长。选取来单量和难度相近的晚班，用实际到达顺序分别模拟现有排班和少一人的排班，比较等待时间与班末积压。</p>
+</div>
 <p class="line action"><strong>建议行动</strong> 先维持晚班人数，补记分时数据。</p>
 <p class="line action"><strong>改判条件</strong> 如果多个可比晚班的模拟结果都满足事先约定的等待时间和积压上限，再安排有人员备援的小范围试排。</p>
 <h2 id="sec-2">核对原始数据</h2>
@@ -529,6 +615,20 @@ if (canPreview) {
     back.className = 'backref';
     ref.append(back);
   });
+  all('article .report-visual').forEach(figure => {
+    const plot = figure.querySelector('.viz-plot');
+    const caption = cleanClone(figure.querySelector('figcaption'));
+    all('sup', caption).forEach(node => node.remove());
+    const button = makeButton('放大图解', () => {
+      const copy = cleanClone(plot);
+      all('svg', copy).forEach(svg => {
+        svg.removeAttribute('aria-labelledby');
+        svg.setAttribute('aria-label', svg.querySelector('desc').textContent);
+      });
+      preview('diagram', caption.textContent, copy, button);
+    });
+    figure.querySelector('.viz-label').append(button);
+  });
   all('article figure img').forEach(img => {
     if (!img.closest('a')) activate(img, () => showImage(img, img));
   });
@@ -541,6 +641,23 @@ if (canPreview) {
     button.className = 'expand';
     wrap.after(button);
   });
+}
+const visuals = all('article .report-visual');
+if (outline && visuals.length) {
+  const list = document.createElement('details');
+  list.className = 'visual-index';
+  const label = document.createElement('summary');
+  label.textContent = '按图阅读（' + visuals.length + '）';
+  list.append(label);
+  visuals.forEach((figure, i) => {
+    const a = document.createElement('a');
+    a.href = '#' + figure.id;
+    const title = cleanClone(figure.querySelector('figcaption'));
+    all('sup', title).forEach(node => node.remove());
+    a.textContent = String(i+1).padStart(2, '0') + '　' + title.textContent;
+    list.append(a);
+  });
+  outline.querySelector('.index-title').after(list);
 }
 body.classList.add('ready');
 update();})();

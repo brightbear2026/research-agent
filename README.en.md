@@ -18,6 +18,8 @@ Open the [HTML file](examples/helpdesk/report/research_report.html) on GitHub, c
 
 [![An inline citation opens the source without leaving the report](docs/images/citation.png)](examples/helpdesk/data/hours.csv)
 
+**Read by figure.** The HTML outline links to a flow diagram of reopened tickets, a waterfall chart of hours saved and spent, and a decision tree for changing shifts. Enlarge a figure, inspect its source table or follow the citation. [Authoring guide](references/report_visuals.md) also covers bar charts and annual trends.
+
 <details>
 <summary>See the chapter comparing handling time, reopened tickets and quality checks in dark mode</summary>
 

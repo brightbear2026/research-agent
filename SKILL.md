@@ -1,7 +1,7 @@
 ---
 name: deep-research
 description: "Use when user requests systematic deep research on a topic. Six-phase pipeline (kickoff → survey → outline → chapter research → assembly and editing → delivery) producing Markdown+HTML dual-format reports with evidence matrices. Enforces no-fabrication red lines, source tiering, claim-ledger audits, workflow modes, and real screenshots. Hermes entry point for research-agent."
-version: 3.8.1
+version: 3.9.0
 author: Hermes Agent (ported from brightbear2026/research-agent)
 license: MIT
 platforms: [linux, macos, windows]
@@ -16,7 +16,7 @@ metadata:
 > **Platform note**: This `SKILL.md` is a Hermes-platform port of the research-agent project.
 > Claude Code uses `.claude/commands/deep-research.md`. Codex uses `.codex/skills/deep-research-work/SKILL.md` or `.agents/skills/deep-research/SKILL.md`.
 > This file adapts the workflow for Hermes-specific tooling (`delegate_task`, `hermes chat -t file`, `clarify`).
-> For shared workflow rules, follow `CLAUDE.md`, `.claude/commands/deep-research.md` and `references/report_delivery.md`. See [release notes](CHANGELOG.md) for changes in 3.8.1.
+> For shared workflow rules, follow `CLAUDE.md`, `.claude/commands/deep-research.md` and `references/report_delivery.md`. See [release notes](CHANGELOG.md) for changes in 3.9.0.
 
 Six-phase deep research pipeline that produces Markdown + HTML dual-format reports with evidence matrices, claim-ledger audits, and workflow state machine. Domain: tech/industry. Enforces strict no-fabrication red lines, source tiering (A/B/C/D), cross-verification, claim-ledger drift detection, and real Playwright screenshots.
 
@@ -133,7 +133,8 @@ Read the Phase 2 source dimensions from the canonical `.claude/commands/deep-res
    When a decision hinges on how or why something happened, register `focus` as `mechanism` or `root_cause` under the relevant decision. Assign stages to chapters. Record each observation's `stage` and `method`, and a separate `verification` plan per decision. Follow `references/analysis_review.md`. Leave the decision unresolved if there is only chronology or testimony. Verify the underlying records and rival explanations before drawing conclusions.
 3. Map each must-answer question from the kickoff brief to its chapter. Before advancing, set `p0_questions` in `sources/delivery_brief.json` to a mapping such as `{"ch01":["Q1"]}`. Follow `references/research_quality.md` for chapter P0 answers, evidence gaps and role notes. Carry its acceptance criteria into the research card. In plan mode, resolve outstanding choices at outline confirmation and apply corrections before stopping. Each chapter lists: reader question, one-line conclusion, role, dependencies, delivery format, evidence needed.
 4. Compile typed search tasks per chapter into `sources/stage3_search_tasks.yaml`: `explore` (chapter exploration) / `refute` (counter-evidence & limitations) / `pin` (must-cite primary source — trace back to the original paper introducing the method/dataset/metric, not secondhand retellings). Each task carries `task_id / focus / expected evidence`; Phase 4 registers them into chapter `search_tasks`.
-5. Plan Diagram Design only when a relationship, architecture, flow, timeline, quadrant, or competitive landscape is materially clearer than prose/table. Usually cap at two per chapter and record `fig_id`, visual type, size, detail, profile, source IDs, and supported claim IDs.
+5. Read `references/report_visuals.md`. Plan a visual for each material comparison, change, flow or decision where evidence permits. Put the cited figure caption and source table together in the chapter draft. Preserve both in editing. Use a single overview in the synthesis if it clarifies the decision. Never force unlike metrics onto one scale. Native figures require no image files or manifest entries.
+   Plan Diagram Design only when a relationship, architecture, flow, timeline, quadrant, or competitive landscape is materially clearer than prose/table. Usually cap at two per chapter and record `fig_id`, visual type, size, detail, profile, source IDs, and supported claim IDs.
 
 → Call `advance`. If returns `stop` (plan mode), stop here.
 
@@ -312,7 +313,7 @@ Depth-based length is advisory. Explicit character bounds are checked against th
 - [ ] No `[[SRC` tags remain in final report
 - [ ] No production-process text in reader text
 - [ ] All inline images near supporting arguments
-- [ ] Every generated diagram has source HTML, PNG, `figures.csv` entry, source IDs, supported claim IDs, and a nearby body reference; Mermaid is used only as fallback
+- [ ] Every external Diagram Design asset has source HTML, PNG, `figures.csv` entry, source IDs, supported claim IDs, and a nearby body reference; Mermaid is used only as fallback
 - [ ] Workflow state machine reached `workflow_status=completed`
 - [ ] Report delivered to `<delivery-dir>/<报告名>/`
 

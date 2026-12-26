@@ -5,6 +5,7 @@ depth: 模拟
 research_scope: 比较同一批工单的两种处理流程
 target_audience: 客服运营负责人
 language: zh-CN
+visuals: true
 ---
 
 # 从关单率到排班决策

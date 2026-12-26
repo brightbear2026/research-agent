@@ -235,6 +235,20 @@ if (canPreview) {
     back.className = 'backref';
     ref.append(back);
   });
+  all('article .report-visual').forEach(figure => {
+    const plot = figure.querySelector('.viz-plot');
+    const caption = cleanClone(figure.querySelector('figcaption'));
+    all('sup', caption).forEach(node => node.remove());
+    const button = makeButton('放大图解', () => {
+      const copy = cleanClone(plot);
+      all('svg', copy).forEach(svg => {
+        svg.removeAttribute('aria-labelledby');
+        svg.setAttribute('aria-label', svg.querySelector('desc').textContent);
+      });
+      preview('diagram', caption.textContent, copy, button);
+    });
+    figure.querySelector('.viz-label').append(button);
+  });
   all('article figure img').forEach(img => {
     if (!img.closest('a')) activate(img, () => showImage(img, img));
   });
@@ -247,6 +261,23 @@ if (canPreview) {
     button.className = 'expand';
     wrap.after(button);
   });
+}
+const visuals = all('article .report-visual');
+if (outline && visuals.length) {
+  const list = document.createElement('details');
+  list.className = 'visual-index';
+  const label = document.createElement('summary');
+  label.textContent = '按图阅读（' + visuals.length + '）';
+  list.append(label);
+  visuals.forEach((figure, i) => {
+    const a = document.createElement('a');
+    a.href = '#' + figure.id;
+    const title = cleanClone(figure.querySelector('figcaption'));
+    all('sup', title).forEach(node => node.remove());
+    a.textContent = String(i+1).padStart(2, '0') + '　' + title.textContent;
+    list.append(a);
+  });
+  outline.querySelector('.index-title').after(list);
 }
 body.classList.add('ready');
 update();

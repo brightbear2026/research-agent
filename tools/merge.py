@@ -30,11 +30,12 @@ from pathlib import Path
 import yaml
 
 try:
-    from tools import analysis_review, terminology
+    from tools import analysis_review, report_visuals, terminology
     from tools.claim_ledger import build_ledger, write_ledger
     from tools.source_identity import canonical_url_key
 except ModuleNotFoundError:  # 兼容直接执行 python tools/merge.py
     import analysis_review
+    import report_visuals
     import terminology
     from claim_ledger import build_ledger, write_ledger
     from source_identity import canonical_url_key
@@ -340,6 +341,7 @@ def main() -> int:
         "research_scope": args.scope,
         "target_audience": args.audience,
         "language": "zh-CN",
+        "visuals": True,
     }
     frontmatter = "---\n" + yaml.safe_dump(
         frontmatter_data,
@@ -360,6 +362,13 @@ def main() -> int:
         print(f"中文表达：{message}", file=sys.stderr)
     if audit.errors:
         sys.exit("✗ 组装前请核对术语。按草稿定位请运行 tools/terminology.py --root <课题目录> --drafts：\n  - " + "\n  - ".join(audit.errors))
+    try:
+        ledger = build_ledger(assembled, chapter_meta, str(report_md))
+        if ledger.get("visual_rows"):
+            report_visuals.illustrate(report_visuals.MarkdownIt("commonmark").enable("table"),
+                                      body, {str(n) for n in num_to_row})
+    except ValueError as exc:
+        sys.exit(f"✗ 请核对图表和原始数据：{exc}")
     report_md.parent.mkdir(parents=True, exist_ok=True)
     report_md.write_text(assembled, encoding="utf-8")
 
@@ -377,7 +386,6 @@ def main() -> int:
         encoding="utf-8",
     )
     claim_ledger_path = root / "data" / "claim_ledger.json"
-    ledger = build_ledger(frontmatter + toc + body + tail, chapter_meta, str(report_md))
     if entries:
         ledger["analysis_digest"] = analysis_review.digest(entries)
     write_ledger(claim_ledger_path, ledger)

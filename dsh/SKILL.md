@@ -45,6 +45,7 @@ uv run python tools/check_env.py
 在 `<work>` 中读取并严格遵循：
 
 - `CLAUDE.md`（研究约定、红线、交付契约）
+- `references/report_visuals.md`（把关键数量差异、原因和行动条件配成图。图题和源标签紧邻原表，保留核算依据）
 - `references/terminology.md`（按本课题语境核对专业术语，使用 `data/glossary.md` 统一摘要、正文和图表）
 - `references/report_delivery.md`
 - `.claude/commands/deep-research.md`（六阶段流程、确认点、各阶段产物）

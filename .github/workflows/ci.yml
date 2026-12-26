@@ -40,6 +40,10 @@ jobs:
             ${{ runner.temp }}/public-demo/report.png
             ${{ runner.temp }}/public-demo/citation.png
             ${{ runner.temp }}/public-demo/chapter.png
+            ${{ runner.temp }}/public-demo/flow.png
+            ${{ runner.temp }}/public-demo/waterfall.png
+            ${{ runner.temp }}/public-demo/decision.png
+            ${{ runner.temp }}/public-demo/mobile.png
           retention-days: 7
       - name: Package stable tags after tests
         id: package
