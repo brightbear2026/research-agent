@@ -8,6 +8,7 @@ from unittest.mock import patch
 
 from tools.aggregate_meta import run as aggregate
 from tools.claim_ledger import audit_text
+from tools.independent_review import prepare
 from tools.merge import main as merge
 from tools.qc import run as qc
 from tools.scaffold import scaffold
@@ -27,7 +28,7 @@ class EndToEndWorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "project"
             scaffold(root, force=False, allowed_parent=root.parent)
-            (root / "sources/delivery_brief.json").write_text('{"p0_questions":{"ch01":["Q1"]},"glossary_required":true}')
+            (root / "sources/delivery_brief.json").write_text('{"p0_questions":{"ch01":["Q1"]},"glossary_required":true,"review_policy":"always"}')
             glossary = root / "data/glossary.md"
             glossary.write_text(glossary.read_text() +
                                 "| Market Size | 本次测算的目标市场总额 | 市场规模 | | 市场大小 | 研究卡约定 |\n")
@@ -72,6 +73,10 @@ class EndToEndWorkflowTests(unittest.TestCase):
                 "screenshots": [], "controversies": [], "gaps": [],
                 "chapter_conclusion": {"claim_id": "C1", "judgment": "2025 年中国目标市场规模为 10 亿元", "supporting_evidence_ids": ["E1", "E2"], "opposing_evidence_ids": [], "conditions": "报告口径", "time_range": "2025", "confidence": "中高", "limitations": [], "decision_implication": "保持观察"},
             }
+            meta["data_points"][0]["provenance"] = [{
+                "source_id": "S1", "locator": "第 3 页", "excerpt": "目标市场规模为 10 亿元。",
+                "access_date": "2026-08-09",
+            }]
             draft.with_suffix(".meta.json").write_text(
                 json.dumps(meta, ensure_ascii=False), encoding="utf-8"
             )
@@ -91,6 +96,20 @@ class EndToEndWorkflowTests(unittest.TestCase):
             final.write_text(assembled, encoding="utf-8")
             html = final.with_suffix(".html")
             render(final, html, root, TEMPLATE_DIR / "report.html.j2")
+            review_file = root / "data/independent_review.json"
+            self.assertEqual(qc(root, final, True, True, "快速"), 1)
+            form = prepare(root)
+            form.update(mode="independent", author="甲", reviewer="乙")
+            item = form["items"]["ch01/Q1"]
+            item.update(verdict="needs_research", reason="需复核样本", search_for="地区范围", stop_when="找到报告定义")
+            review_file.write_text(json.dumps(form))
+            self.assertEqual(qc(root, final, True, True, "快速"), 1)
+            card = json.loads((root / "data/quality_scorecard.json").read_text())
+            self.assertEqual(card["review"]["follow_up"][0]["question"], "ch01/Q1")
+            item.update(verdict="supported", basis="original", source_index=0, reason="年度报告口径吻合",
+                        alternative="排除仅统计部分地区的解释", change_if="原表勘误或口径变更",
+                        search_for="", stop_when="")
+            review_file.write_text(json.dumps(form))
             for flags in ({"strict": False}, {"strict": True, "skip_readability": True}):
                 self.assertEqual(qc(root, final, skip_links=True, depth="快速", **flags), 0)
                 self.assertEqual(acceptance(root)[0], "qc_required")
@@ -120,9 +139,35 @@ class EndToEndWorkflowTests(unittest.TestCase):
                 0,
             )
 
+            # A fresh review cannot authorize changing an already frozen recommendation.
+            reviewed = review_file.read_bytes()
+            for old, new in [
+                ("统计范围一致", "统计范围不一致"),
+                ("保持观察。", "立即扩大投入。"),
+                ("10 亿元", "10 亿元，但该数字只代表其中一个城市"),
+            ]:
+                with self.subTest(edit=new):
+                    final.write_text(assembled.replace(old, new, 1))
+                    render(final, html, root, TEMPLATE_DIR / "report.html.j2")
+                    review_file.unlink()
+                    form["digest"] = prepare(root)["digest"]
+                    review_file.write_text(json.dumps(form))
+                    self.assertEqual(qc(root, final, True, True, "快速"), 1)
+                    debt = json.loads((root / "data/qc_debt.json").read_text())
+                    self.assertTrue(any("语义核对" in error for error in debt["errors"]))
+                    self.assertEqual(acceptance(root)[0], "qc_failed")
+            final.write_text(assembled)
+            render(final, html, root, TEMPLATE_DIR / "report.html.j2")
+            review_file.write_bytes(reviewed)
+            self.assertEqual(qc(root, final, True, True, "快速"), 0)
+
             for expected in ("research", "assemble", "deliver"):
                 self.assertEqual(state["phase"], expected)
                 if expected == "deliver":
+                    original_review = review_file.read_bytes()
+                    review_file.write_bytes(original_review + b" ")
+                    self.assertEqual(advance_state(state, config, root=root)[1], "qc_stale")
+                    review_file.write_bytes(original_review)
                     old_terms = glossary.read_bytes()
                     glossary.write_text(glossary.read_text().replace("市场规模", "市场总额"))
                     self.assertEqual(advance_state(state, config, root=root)[1], "qc_stale")

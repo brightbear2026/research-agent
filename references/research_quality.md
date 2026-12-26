@@ -12,6 +12,8 @@
 
 ## 登记与验收必答问题
 
+新建标准和深度课题会在交付前[逐题复核](independent_review.md)。分章时为每项有答案的 P0 问题保留至少一条已引用的原文定位，填写证据的 `provenance`。请在原有 `delivery_brief.json` 中追加问题，保留 `review_policy` 和 `glossary_required`。
+
 大纲确定后，更新 `sources/delivery_brief.json`。保留 `questions` 等已有约定，增加 `"p0_questions": {"ch01": ["Q1"], "ch03": ["Q1", "Q2"]}`。同一题号在不同章独立计数。状态机离开大纲阶段时保存这份清单。新账本终检要求至少登记一道必答题。计划中保留但未查清的问题应如实标记为有缺口。
 
 | 状态 | 必须放进正文的原句 | 章节元数据中的证据 |

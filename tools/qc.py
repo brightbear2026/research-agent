@@ -26,7 +26,7 @@ from urllib.parse import unquote, urlparse
 from markdown_it import MarkdownIt
 
 try:
-    from tools import analysis_review, terminology
+    from tools import analysis_review, independent_review, terminology
     from tools.claim_ledger import audit_baseline, audit_text
     from tools.delivery import fingerprint, html_errors
     from tools.render_html import split_frontmatter
@@ -35,6 +35,7 @@ try:
     from tools.research_quality import build_quality_scorecard, decision_errors, support_ids
 except ModuleNotFoundError:  # 兼容直接执行 python tools/qc.py
     import analysis_review
+    import independent_review
     import terminology
     from claim_ledger import audit_baseline, audit_text
     from delivery import fingerprint, html_errors
@@ -1151,12 +1152,14 @@ def check_claim_ledger(
             report.warnings.append(warning)
     blocking_warning = strict and any("限制/不确定性" in item for item in result["warnings"])
     if not result["errors"] and not blocking_warning:
-        report.ok.append("事实漂移审计：数字、日期、实体、确定性和限制条件未越界")
+        report.ok.append("声明核对：未触发已登记的事实与语义变化规则")
     return ledger.get("ledger_version")
 
 
 def _categorize_warning(msg: str) -> str:
     """按既定前缀把 advisory warning 归类（供 qc_debt.json by_category 统计）。"""
+    if msg.startswith("研究评审："):
+        return "review"
     if msg.startswith("术语核对："):
         return "terminology"
     if msg.startswith("已归档死链 "):
@@ -1209,7 +1212,7 @@ def _write_qc_debt(root: Path, rep: Report, exit_code: int, *, strict: bool = Fa
 
 
 def check_research_quality(report: Report, root: Path, strict: bool, md_text: str | None = None,
-                           *, require_plan: bool = False) -> bool:
+                           *, require_plan: bool = False, depth: str = "标准") -> bool:
     """终检重新校验元数据，避免绕过聚合器；每次覆盖诊断，防止陈旧成功结果。"""
     output = root / "data" / "quality_scorecard.json"
     try:
@@ -1243,6 +1246,13 @@ def check_research_quality(report: Report, root: Path, strict: bool, md_text: st
         except (OSError, ValueError) as exc:
             issues = [f"无法检查交付约定：{exc}"]
         else:
+            review = independent_review.evaluate(root, brief, state, depth)
+            scorecard["review"] = review
+            issues.extend(review["errors"])
+            report.warnings.extend("研究评审：" + w for w in review["warnings"])
+            if not review["errors"] and review["mode"] in ("self", "independent"):
+                kind = "自审" if review["mode"] == "self" else "独立评审"
+                report.ok.append(f"已核对 {review['questions']} 道必答题的{kind}记录")
             try:
                 entries = analysis_review.load(root, brief, chapters, load_csv(root / "data/citations.csv"),
                                                outline=state.get("outline_analysis_plan"))
@@ -1347,7 +1357,9 @@ def run(
     if terms.terms and not terms.errors:
         rep.ok.append(f"已比对 {terms.terms} 条课题术语约定，待核 {len(terms.warnings)} 项")
     version = check_claim_ledger(rep, md_text, claim_ledger, strict, citation_baseline)
-    valid_metadata = check_research_quality(rep, root, strict, md_text, require_plan=strict and version == 2)
+    valid_metadata = check_research_quality(
+        rep, root, strict, md_text, require_plan=strict and version == 2, depth=depth
+    )
     if valid_metadata:
         check_evidence_independence(rep, root, depth, strict)
         check_research_completeness(rep, root, depth, strict)
