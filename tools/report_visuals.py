@@ -11,7 +11,12 @@ from markdown_it import MarkdownIt
 from markdown_it.rules_block.table import escapedSplit
 from markdown_it.token import Token
 
-KINDS = {"流向图": "flow", "瀑布图": "waterfall", "对比图": "bars", "趋势图": "trend", "决策图": "decision"}
+if __package__:
+    from . import relationship_visuals
+else:
+    import relationship_visuals
+
+KINDS = {**relationship_visuals.KINDS, "流向图": "flow", "瀑布图": "waterfall", "对比图": "bars", "趋势图": "trend", "决策图": "decision"}
 MARK = re.compile(r"^\*\*(" + "|".join(KINDS) + r")\*\*\s*(.*)$", re.S)
 CAPTION = re.compile(r"([^<>\[\]\n]+?)\s*((?:\[\d{1,4}\])+)$")
 NUMBER = re.compile(r"[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
@@ -29,6 +34,9 @@ def _blocks(tokens, text):
             continue
         name, caption = marker.groups()
         if i + 3 >= len(tokens) or tokens[i + 3].type != "table_open":
+            # Older reports may use a bold architecture label above an image or Mermaid block.
+            if name in relationship_visuals.KINDS:
+                continue
             raise ValueError(f"{name} 标题下应紧接一张 Markdown 数据表")
         rows = []
         for j in range(i + 4, len(tokens)):
@@ -270,17 +278,21 @@ def illustrate(md, text, citations):
             raise ValueError(f"{name} 引用了未登记的出处 {refs}")
         headers, *rows = table
         kind = KINDS[name]
-        if len(headers) != (3 if kind in ("decision", "flow") else 2):
-            raise ValueError(f"{name} 列数错误")
-        if not 2 <= len(rows) <= (5 if kind == "decision" else 10) or not all(v for r in table for v in r):
-            raise ValueError(f"{name} 请提供完整的短表，决策图 2 至 5 行，其余 2 至 10 行")
-        if kind == "decision" and headers != ["判断条件", "满足时", "不满足时"]:
-            raise ValueError("决策图列顺序应为 判断条件、满足时、不满足时")
-        if kind != "flow" and len(set(r[0] for r in rows)) != len(rows):
-            raise ValueError(f"{name} 存在重复类别，请先核对口径")
-        graphic = _graphic(kind, rows, headers, n, title)
+        if kind in relationship_visuals.FIELDS:
+            graphic = relationship_visuals.render(kind, headers, rows, n, title)
+            unit = relationship_visuals.GUIDE[kind]
+        else:
+            if len(headers) != (3 if kind in ("decision", "flow") else 2):
+                raise ValueError(f"{name} 列数错误")
+            if not 2 <= len(rows) <= (5 if kind == "decision" else 10) or not all(v for r in table for v in r):
+                raise ValueError(f"{name} 请提供完整的短表，决策图 2 至 5 行，其余 2 至 10 行")
+            if kind == "decision" and headers != ["判断条件", "满足时", "不满足时"]:
+                raise ValueError("决策图列顺序应为 判断条件、满足时、不满足时")
+            if kind != "flow" and len(set(r[0] for r in rows)) != len(rows):
+                raise ValueError(f"{name} 存在重复类别，请先核对口径")
+            graphic = _graphic(kind, rows, headers, n, title)
+            unit = "判断顺序" if kind == "decision" else escape(headers[-1])
         raw = md.renderer.render(tokens[i+3:j+1], md.options, env)
-        unit = "判断顺序" if kind == "decision" else escape(headers[-1])
         heading = f'<div class="viz-label">图 {n:02d}　{name}<span>{unit}</span></div>'
         body = (f'<figure class="report-visual" data-visual="{kind}" id="visual-{n}">{heading}'
                 f'<figcaption>{escape(title.strip())}{refs}</figcaption>'

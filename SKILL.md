@@ -1,7 +1,7 @@
 ---
 name: deep-research
 description: "Use when user requests systematic deep research on a topic. Six-phase pipeline (kickoff → survey → outline → chapter research → assembly and editing → delivery) producing Markdown+HTML dual-format reports with evidence matrices. Enforces no-fabrication red lines, source tiering, claim-ledger audits, workflow modes, and real screenshots. Hermes entry point for research-agent."
-version: 3.9.0
+version: 3.10.0
 author: Hermes Agent (ported from brightbear2026/research-agent)
 license: MIT
 platforms: [linux, macos, windows]
@@ -16,7 +16,7 @@ metadata:
 > **Platform note**: This `SKILL.md` is a Hermes-platform port of the research-agent project.
 > Claude Code uses `.claude/commands/deep-research.md`. Codex uses `.codex/skills/deep-research-work/SKILL.md` or `.agents/skills/deep-research/SKILL.md`.
 > This file adapts the workflow for Hermes-specific tooling (`delegate_task`, `hermes chat -t file`, `clarify`).
-> For shared workflow rules, follow `CLAUDE.md`, `.claude/commands/deep-research.md` and `references/report_delivery.md`. See [release notes](CHANGELOG.md) for changes in 3.9.0.
+> For shared workflow rules, follow `CLAUDE.md`, `.claude/commands/deep-research.md` and `references/report_delivery.md`. See [release notes](CHANGELOG.md) for changes in 3.10.0.
 
 Six-phase deep research pipeline that produces Markdown + HTML dual-format reports with evidence matrices, claim-ledger audits, and workflow state machine. Domain: tech/industry. Enforces strict no-fabrication red lines, source tiering (A/B/C/D), cross-verification, claim-ledger drift detection, and real Playwright screenshots.
 
@@ -134,6 +134,7 @@ Read the Phase 2 source dimensions from the canonical `.claude/commands/deep-res
 3. Map each must-answer question from the kickoff brief to its chapter. Before advancing, set `p0_questions` in `sources/delivery_brief.json` to a mapping such as `{"ch01":["Q1"]}`. Follow `references/research_quality.md` for chapter P0 answers, evidence gaps and role notes. Carry its acceptance criteria into the research card. In plan mode, resolve outstanding choices at outline confirmation and apply corrections before stopping. Each chapter lists: reader question, one-line conclusion, role, dependencies, delivery format, evidence needed.
 4. Compile typed search tasks per chapter into `sources/stage3_search_tasks.yaml`: `explore` (chapter exploration) / `refute` (counter-evidence & limitations) / `pin` (must-cite primary source — trace back to the original paper introducing the method/dataset/metric, not secondhand retellings). Each task carries `task_id / focus / expected evidence`; Phase 4 registers them into chapter `search_tasks`.
 5. Read `references/report_visuals.md`. Plan a visual for each material comparison, change, flow or decision where evidence permits. Put the cited figure caption and source table together in the chapter draft. Preserve both in editing. Use a single overview in the synthesis if it clarifies the decision. Never force unlike metrics onto one scale. Native figures require no image files or manifest entries.
+   For delivery chains, control versus execution, ordered messages, or causal claims use the native relationship tables in that guide. Keep shared nodes consistent across diagrams. Mark observational associations and hypotheses explicitly.
    Plan Diagram Design only when a relationship, architecture, flow, timeline, quadrant, or competitive landscape is materially clearer than prose/table. Usually cap at two per chapter and record `fig_id`, visual type, size, detail, profile, source IDs, and supported claim IDs.
 
 → Call `advance`. If returns `stop` (plan mode), stop here.
@@ -273,7 +274,7 @@ Depth-based length is advisory. Explicit character bounds are checked against th
 - Screenshots, links, citation closure, claim-ledger all verified by `qc.py` all-green.
 - All "currently/as of/latest" must have explicit dates.
 - No evidence-free platitudes. Banned phrases: 众所周知/毫无疑问/必将/彻底改变/颠覆一切/市场前景无限/具有重大意义.
-- Prefer Diagram Design for useful structured explanatory visuals when its skill is available; otherwise use Mermaid. Never use ASCII box-drawing.
+- For relationships beyond the native layouts, prefer Diagram Design for useful structured explanatory visuals when its skill is available; otherwise use Mermaid. Never use ASCII box-drawing.
 - Images inline at supporting arguments, not in appendix.
 
 ## Common Pitfalls

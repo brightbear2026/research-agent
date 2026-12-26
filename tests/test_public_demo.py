@@ -138,6 +138,8 @@ def capture_demo(folder: Path):
                 section = mobile.locator(selector)
                 section.evaluate("el => el.scrollIntoView({block:'center'})")
                 section.screenshot(path=folder / (name + ".png"), animations="disabled")
+            from tests.test_relationship_visuals import check_reader
+            check_reader(browser, folder)
             assert not errors, errors
         finally:
             browser.close()

@@ -46,6 +46,12 @@ jobs:
             ${{ runner.temp }}/public-demo/mobile.png
             ${{ runner.temp }}/public-demo/trace.png
             ${{ runner.temp }}/public-demo/verification.png
+            ${{ runner.temp }}/public-demo/architecture.png
+            ${{ runner.temp }}/public-demo/supply.png
+            ${{ runner.temp }}/public-demo/causal.png
+            ${{ runner.temp }}/public-demo/sequence.png
+            ${{ runner.temp }}/public-demo/sequence-focus.png
+            ${{ runner.temp }}/public-demo/mobile-map.png
           retention-days: 7
       - name: Package stable tags after tests
         id: package

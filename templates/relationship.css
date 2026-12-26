@@ -1,0 +1,51 @@
+/* Relationship diagrams are self-contained. A plain table and a narrow-screen path stay readable offline. */
+.relation-map {--rel-ink:var(--teal);font-variant-numeric:tabular-nums;line-height:1.55}
+#content .viz-plot:has(.relation-map) {min-width:0}
+.rel-scroll {overflow:auto;overscroll-behavior-x:contain;padding:2px}
+.rel-legend {display:flex;align-items:center;gap:10px 24px;flex-wrap:wrap;font-size:14px;margin-bottom:14px}
+.rel-legend span {display:flex;gap:8px;align-items:center}
+.rel-legend span:before {content:"";width:32px;border-top:2px solid var(--rel-ink)}
+.relation-map :is(.control,.hypothesis,.notice) {--rel-ink:var(--rust)}
+.relation-map :is(.association,.reply) {--rel-ink:var(--sub)}
+.rel-legend :is(.control,.hypothesis,.reply):before {border-top-style:dashed}
+.rel-legend :is(.association,.notice):before {border-top:3px dotted var(--rel-ink)}
+.rel-line,.rel-life {fill:none;stroke:var(--rel-ink);stroke-width:2}
+.rel-life {stroke:var(--sub);stroke-dasharray:3 5;stroke-width:1;opacity:.63}
+:is(.control,.hypothesis,.reply) .rel-line {stroke-dasharray:7 5}
+:is(.association,.notice) .rel-line {stroke-linecap:round;stroke-dasharray:1 5;stroke-width:2.5}
+.rel-tip {fill:var(--rel-ink)}
+.rel-zone {fill:var(--wash)}
+.rel-zone-name,.rel-num,.rel-action {font-size:14px;fill:var(--rel-ink);font-weight:550}
+.rel-num {font:600 13px ui-monospace,monospace}
+.rel-action {stroke:var(--paper);stroke-width:6px;paint-order:stroke;stroke-linejoin:round}
+.control .rel-action {stroke:var(--wash)}
+.rel-node rect {fill:var(--paper);stroke:var(--sub);stroke-width:1}
+.rel-node.shared rect {fill:var(--teal);stroke:var(--teal)}
+.rel-node.shared text {fill:var(--paper)}
+.rel-name {font-size:16px;font-weight:600}
+.rel-steps {display:none;padding:0;margin:0;list-style:none;counter-reset:step}
+.rel-steps li {counter-increment:step;display:flex;gap:12px;margin:0;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.rel-steps li:before {content:counter(step,decimal-leading-zero);font-size:13px;color:var(--teal);padding-top:2px}
+.rel-player {display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:8px;margin-top:10px;border-top:1px solid var(--line);font-size:14px}
+.rel-player button {font-size:14px;color:var(--teal)}
+.rel-player button:disabled {opacity:.5;cursor:default}
+.rel-player output {flex:1 1 260px;color:var(--ink)}
+.relation-map.reading .rel-edge:not(.selected) {opacity:.18}
+.relation-map.reading .rel-edge.selected .rel-line {stroke-width:3}
+.relation-map.reading .rel-edge.selected text {font-weight:700}
+.relation-map.reading .rel-node:not(.selected) {opacity:.54}
+.rel-node.selected rect {stroke:var(--teal);stroke-width:2}
+.rel-steps li.selected {color:var(--teal);font-weight:650}
+@container (max-width:585px) {
+  .relation-map {display:flex;flex-direction:column}
+  .rel-steps {display:block;order:1}
+  .rel-player {gap:4px 20px;margin:0 0 12px}
+  .rel-player output {flex-basis:100%}
+  .rel-scroll {scrollbar-width:thin;margin-bottom:16px}
+  .rel-scroll:after {content:"左右滑动查看全图，或按下方顺序阅读";display:block;position:sticky;left:0;margin-top:8px;color:var(--sub);font-size:13px}
+}
+@media print {
+  .rel-steps,.rel-player,.rel-scroll:after {display:none}
+  .rel-scroll {overflow:visible}
+  .relation-map .rel-edge,.relation-map .rel-node {opacity:1!important}
+}
