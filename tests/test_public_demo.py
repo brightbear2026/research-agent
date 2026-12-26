@@ -2,16 +2,19 @@
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 import tempfile
 import unittest
 
 from tests import requires_chromium
+from tools import analysis_review
 from tools.delivery import html_errors
 from tools.render_html import TEMPLATE_DIR, render
 
 DEMO = Path(__file__).resolve().parents[1] / "examples/helpdesk"
 MD = DEMO / "report/research_report.md"
+EXPLANATION = DEMO / "report/explanation.md"
 
 
 def capture_demo(folder: Path):
@@ -72,6 +75,20 @@ def capture_demo(folder: Path):
             page.locator("#menu").click()
             page.evaluate("window.scrollTo(0,0)")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "窄屏正文超出视口"
+            # A second page avoids carrying the first report's scripts or navigation state across.
+            mobile = browser.new_page(viewport={"width": 390, "height": 844}, offline=True)
+            mobile.on("pageerror", lambda err: errors.append(str(err)))
+            mobile.set_content(EXPLANATION.with_suffix(".html").read_text(encoding="utf-8"))
+            mobile.wait_for_selector("body.ready")
+            mobile.evaluate("document.fonts.ready")
+            expect(mobile.locator(".line.limit").first).to_contain_text("尚未定论")
+            expect(mobile.locator(".line.test")).to_contain_text("按半小时")
+            assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth"), "排班示例超出视口"
+            for n, name in enumerate(("工单流转记录", "人工工时对照表"), 1):
+                mobile.locator(f'.cite a[href="#ref-{n}"]').first.click()
+                expect(mobile.locator("#viewer")).to_be_visible()
+                expect(mobile.locator("#content a").first).to_have_text(name)
+                mobile.locator("#close").click()
             assert not errors, errors
         finally:
             browser.close()
@@ -85,6 +102,25 @@ class PublicDemoTests(unittest.TestCase):
             self.assertEqual(html.read_bytes(), MD.with_suffix(".html").read_bytes(),
                              "Regenerate examples/helpdesk/report/research_report.html")
         self.assertFalse(html_errors(MD, DEMO))
+
+    def test_explanation_uses_the_recorded_data_and_stays_unresolved(self):
+        demo = json.loads((DEMO / "explanation.json").read_text(encoding="utf-8"))
+        with (DEMO / "data/citations.csv").open(encoding="utf-8") as stream:
+            entries = analysis_review.evaluate(demo["analysis_plan"], demo["analysis_review"],
+                                               demo["chapters"], list(csv.DictReader(stream)))
+        entry = entries["D1"]
+        self.assertIsNone(entry["preferred"])
+        body = EXPLANATION.read_text(encoding="utf-8")
+        self.assertFalse(analysis_review.verify_visible(entries, body))
+        for fact in entry["facts"]:
+            source = DEMO / "data" / Path(fact["url"]).name
+            self.assertIn(fact["excerpt"], source.read_text(encoding="utf-8"))
+            self.assertIn(fact["url"], body)
+        with tempfile.TemporaryDirectory() as tmp:
+            html = Path(tmp) / "explanation.html"
+            render(EXPLANATION, html, DEMO, TEMPLATE_DIR / "report.html.j2")
+            self.assertEqual(html.read_bytes(), EXPLANATION.with_suffix(".html").read_bytes())
+        self.assertFalse(html_errors(EXPLANATION, DEMO))
 
     def test_published_metrics_are_reproducible(self):
         with (DEMO / "data/queue.csv").open(encoding="utf-8") as f:

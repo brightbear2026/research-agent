@@ -66,6 +66,8 @@ def _arm(root: Path, baseline: dict, decision: str) -> dict:
 
 def difference(standard: dict, expanded: dict) -> dict:
     """Counts are descriptive. No semantic grade or token estimate is inferred."""
+    if standard.get("focus") != expanded.get("focus"):
+        raise ValueError("对照问题的机制或根因分析要求发生变化")
     if any(standard[k] != expanded[k] for k in ("question", "hypotheses")):
         raise ValueError("对照问题或竞争性假设发生变化")
     def questions(entry):

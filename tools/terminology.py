@@ -25,6 +25,7 @@ class Audit:
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
     terms: int = 0
+    style: list[str] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,10 @@ def _glossary(root: Path, audit: Audit) -> list[Term]:
             audit.warnings.append("旧版术语表未声明正文用语和避免译法，仅提示疑似问题")
         return []
 
+    return _parse_table(text, required, audit)
+
+
+def _parse_table(text: str, required: bool, audit: Audit) -> list[Term]:
     terms = []
     seen = {}
     found = False
@@ -111,22 +116,25 @@ def _glossary(root: Path, audit: Audit) -> list[Term]:
     return terms
 
 
-def _visible(text: str):
+def _sections(text: str):
     """Yield physical lines in visible prose, headings, captions and table cells."""
     if front := FRONT.match(text):
         for i, line in enumerate(front[1].splitlines(), 2):
             if match := re.match(r"^(?:title|subtitle):\s*(.+)", line):
-                yield i, match[1].strip("'\"")
+                yield i, match[1].strip("'\""), -1
         text = "\n" * front[0].count("\n") + text[front.end():]
     quoted = 0
     skip_level = 0
     heading = 0
+    section = 0
     for tok in MarkdownIt("commonmark", {"html": True}).enable("table").parse(SOURCE.sub("", text)):
         if tok.type in ("blockquote_open", "blockquote_close"):
             quoted += tok.nesting
         elif tok.type in ("heading_open", "heading_close"):
             heading = int(tok.tag[1:]) if tok.nesting == 1 else 0
         elif tok.type == "inline" and not quoted:
+            if heading:
+                section += 1
             if heading and (not skip_level or heading <= skip_level):
                 excluded = {"目录", "参考文献", "参考资料", "参考来源", "术语表", "证据与方法附件"}
                 skip_level = heading if tok.content.strip() in excluded else 0
@@ -143,7 +151,7 @@ def _visible(text: str):
             for i, line in enumerate("".join(parts).split("\n"), tok.map[0] + 1):
                 clean = QUOTED.sub(" ", line).strip()
                 if clean:
-                    yield i, clean
+                    yield i, clean, section
 
 
 def _pattern(words):
@@ -199,27 +207,130 @@ def _check_bilingual(lines, terms, avoid, audit):
             )
 
 
+def _profiles() -> list[dict]:
+    return yaml.safe_load(HINTS.read_text(encoding="utf-8"))
+
+
+def suggestions(root: Path, topics: list[str], personal: bool = False) -> str:
+    """Read only the selected topics. No automatic adoption, even of personal choices."""
+    if not root.is_dir():
+        raise ValueError("请先创建课题目录")
+    catalog = {p["topic"]: p for p in _profiles()}
+    if not topics or set(topics) - set(catalog):
+        raise ValueError("可选领域：" + "、".join(catalog))
+    by_origin = defaultdict(list)
+    files = [("课题", root, "data/glossary.md")]
+    if personal:
+        files.append(("个人候选", HINTS.parents[1], "glossary.local.md"))
+    for label, folder, name in files:
+        text = _local_text(folder, name)
+        if not structured(text):
+            if label == "个人候选":
+                raise ValueError("请按 templates/glossary.md 的格式填写仓库根目录 glossary.local.md")
+            continue
+        audit = Audit()
+        terms = _parse_table(text, False, audit)
+        if audit.errors:
+            raise ValueError("、".join(audit.errors).replace("data/glossary.md", name))
+        for term in terms:
+            by_origin[term.original.casefold()].append((label, term))
+
+    lines = ["候选用语仅供选词。先查原文和行业中文用例，再把采用的义项和依据登记到课题术语表。"]
+    for topic in dict.fromkeys(topics):
+        profile = catalog[topic]
+        lines.extend(["", "## " + topic, ""])
+        lines.extend("- " + q for q in profile["questions"])
+        lines.append("")
+        for original, preferred, _, note in profile["terms"]:
+            choices = by_origin[original.casefold()]
+            registered = [t for label, t in choices if label == "课题"]
+            if choices:
+                for label, t in choices:
+                    if label == "课题" or not registered:
+                        lines.append(f"- {original}（{t.sense}）　{t.preferred}〔{label}〕")
+            else:
+                lines.append(f"- {original}　{preferred}。{note}")
+    return "\n".join(lines)
+
+
+# Phrase-level coaching, never a mechanical rewrite. Preserve modality and evidence limits.
+EDITING = [
+    (r"被设计(?:成用来|用于|用来|为能够)|被构建用于", "说明设计目标。可写“设计目标是……”，没有实测依据时保留目标与实际效果的区别"),
+    (r"被广泛认为是|被普遍认为是|被视作为", "具体是谁这样判断？列出判断者及依据，避免把个别观点扩大为共识"),
+    (r"赋能|使能企业|提供全方位的支持", "补全谁做什么、作用于谁。材料只给出目标时说明尚未披露实现方式"),
+    (r"实现(?:了)?对[^，。！？；\n]{1,20}的(?:全面|全方位|实时|统一)?(?:监控|检测|分析|管理|防护|识别|管控)",
+     "用具体动词交代操作主体，保留条件与频率。例如“网关实时检查请求”"),
+    (r"(?:进行|实施)(?:了)?(?:相应的|相关的|有效的|必要的)?(?:分析|检测|检查|监控|管理|评估|识别|验证)(?:操作|工作)",
+     "直接写分析、检查或验证的对象。若表示已完成，保留“已”及完成时间"),
+    (r"在[^，。！？；\n]{2,12}方面(?:发挥|扮演)(?:了|着)?(?:至关重要|举足轻重|重要|关键)的(?:作用|角色)",
+     "说明影响哪个环节、如何影响，缺少因果证据时只描述已观察到的变化"),
+    (r"提供(?:了)?(?:端到端|全栈|全链路|全面|细粒度|实时)的?可见性",
+     "写清谁能看到哪些请求、日志或状态，哪些环节看不到。可见范围不能代替处置效果"),
+]
+
+
+def _editor_notes(lines, protected, all_locations):
+    mask = _pattern(protected) if protected else None
+    positions = defaultdict(list)
+    for loc, line in lines:
+        spans = [m.span() for m in mask.finditer(line)] if mask else []
+        for pattern, note in EDITING:
+            for hit in re.finditer(pattern, line):
+                if not any(start <= hit.start() and hit.end() <= end for start, end in spans):
+                    positions[note].append((loc, hit[0]))
+                    break
+    for note, hits in positions.items():
+        places = _where([loc for loc, _ in hits], all_locations)
+        yield f"{places} 核对“{hits[0][1]}”。{note}"
+
+
+def _domain_notes(scopes, profiles, approved, avoided, all_locations):
+    """Limit each cue to one Markdown section in one document, including its heading."""
+    for profile in profiles:
+        cues = _pattern(profile["cues"])
+        forms = {word: (original, note) for original, _, words, note in profile["terms"] for word in words}
+        pairs = profile.get("variants", [])
+        variants = {word for pair in pairs for word in pair}
+        protected = approved | avoided
+        matcher = _pattern(protected | set(forms) | variants | set(profile.get("ignore", [])))
+        positions = defaultdict(list)
+        for lines in scopes:
+            if not any(cues.search(line) for _, line in lines):
+                continue
+            for loc, line in lines:
+                for hit in matcher.finditer(line):
+                    word = hit[0]
+                    if word in variants or (word in forms and word not in protected):
+                        positions[word].append(loc)
+        for word, locations in positions.items():
+            if word in forms and word not in protected:
+                original, note = forms[word]
+                yield f"{_where(locations, all_locations)} 核对“{word}”的含义。{profile['topic']} · {original}，{note}"
+        for left, right in pairs:
+            if left in positions and right in positions and not {left, right} <= protected:
+                yield (f"{positions[left][0]} “{left}”与 {positions[right][0]} “{right}”同时出现。"
+                       "若表示同一概念请统一，若对象不同请说明区别")
+
+
 def check(root: Path, documents: list[tuple[str, str]], *, all_locations: bool = False) -> Audit:
     audit = Audit()
     try:
         terms = _glossary(root, audit)
-        profiles = yaml.safe_load(HINTS.read_text(encoding="utf-8"))
+        profiles = _profiles()
     except (OSError, ValueError, yaml.YAMLError) as exc:
         audit.errors.append(f"无法读取术语表或配置：{exc}")
         return audit
     audit.terms = len(terms)
-    lines = [(f"{name}:{n}", line) for name, text in documents for n, line in _visible(text)]
-    corpus = "\n".join(line for _, line in lines)
-    hints = {}
+    scopes = defaultdict(list)
+    for i, (name, text) in enumerate(documents):
+        for n, line, section in _sections(text):
+            scopes[i, section].append((f"{name}:{n}", line))
+    lines = [row for group in scopes.values() for row in group]
     for profile in profiles:
-        relevant = any(cue in corpus for cue in profile["cues"])
-        for original, forms, note in profile["hints"]:
+        for original, _, forms, note in profile["terms"]:
             for term in terms:
                 if term.original.casefold() == original.casefold() and term.preferred in forms:
                     audit.warnings.append(f"术语表将 {original} 写作“{term.preferred}”，请复核依据。{note}")
-            if relevant:
-                for form in forms:
-                    hints[form] = f"{profile['topic']} · {original}，{note}"
 
     approved = {word for term in terms for word in (term.preferred, *term.aliases)}
     avoid = defaultdict(list)
@@ -257,17 +368,8 @@ def check(root: Path, documents: list[tuple[str, str]], *, all_locations: bool =
             options = "、".join(sorted(names))
             audit.warnings.append(f"{hits[word][0]} 首次使用“{word}”时请说明含义。术语表用语：{options}")
 
-    if hints:
-        # A longer registered phrase may contain a shorter literal from the hint list.
-        review = hints.keys() - approved - avoid.keys()
-        candidates = _pattern(approved | set(avoid) | set(hints))
-        positions = defaultdict(list)
-        for loc, line in lines:
-            for match in candidates.finditer(line):
-                if match[0] in review:
-                    positions[match[0]].append(loc)
-        for word, locations in positions.items():
-            audit.warnings.append(f"{_where(locations, all_locations)} 核对“{word}”的含义。{hints[word]}")
+    audit.warnings.extend(_domain_notes(scopes.values(), profiles, approved, set(avoid), all_locations))
+    audit.style.extend(_editor_notes(lines, approved, all_locations))
     return audit
 
 
@@ -276,7 +378,20 @@ def main() -> int:
     parser.add_argument("--root", required=True, type=Path)
     parser.add_argument("--drafts", action="store_true", help="检查章节草稿和跨章综合")
     parser.add_argument("--all-locations", action="store_true", help="列出每个待核词的全部命中行")
+    parser.add_argument("--suggest", action="append", metavar="领域",
+                        help="列出候选译名和调研问题。可重复指定企业销售、AI 智能体、安全运营、半导体与算力、财务与经营")
+    parser.add_argument("--personal", action="store_true", help="仅为选词显式读取个人 glossary.local.md")
     args = parser.parse_args()
+    if args.suggest:
+        if args.drafts or args.all_locations:
+            parser.error("--suggest 用于选词，请另行检查稿件")
+        try:
+            print(suggestions(args.root, args.suggest, args.personal))
+        except (ValueError, OSError, yaml.YAMLError) as exc:
+            parser.error(str(exc))
+        return 0
+    if args.personal:
+        parser.error("--personal 只能与 --suggest 一起使用")
     folder = args.root / "report"
     paths = sorted(folder.glob("_draft_ch*.md")) if args.drafts else [folder / "research_report.md"]
     if args.drafts and (folder / "_synthesis.md").exists():
@@ -292,7 +407,9 @@ def main() -> int:
         print("错误：", detail)
     for detail in audit.warnings:
         print("待核：", detail)
-    print(f"术语 {audit.terms} 条，错误 {len(audit.errors)} 项，待核 {len(audit.warnings)} 项")
+    for detail in audit.style:
+        print("中文表达：", detail)
+    print(f"术语 {audit.terms} 条，错误 {len(audit.errors)} 项，术语待核 {len(audit.warnings)} 项，表达建议 {len(audit.style)} 项")
     return int(bool(audit.errors))
 
 

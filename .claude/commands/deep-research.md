@@ -26,6 +26,8 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 1. 课题定义与边界（研究对象、不研究什么、时间/地域/分析层级范围）。
 2. **概念分解与辨析（关键，不可跳）**：若课题标题含多个概念（如「A 与 B」），必须把每个概念作为**对等概念**独立定义，并辨析它们的关系（包含/交叉/因果/层级）+ 一张概念关系图。**这些定义须作为 Ch1「§概念定义与辨析」节写进报告正文**（不只停在过程文档）——这是最常被漏掉的环节。
 3. **术语表 `data/glossary.md`**：按照 `references/terminology.md` 填写脚手架创建的六列表格。先辨别原词在本行业的含义和相邻概念，再核实中文用例。分章前由主笔统一正文用语和简称，保留交付约定中的 `glossary_required`。
+
+   分章前按题目选用 `uv run python tools/terminology.py --root <项目名> --suggest 安全运营`。领域可换为企业销售、"AI 智能体"、半导体与算力或财务与经营，跨领域可重复指定 `--suggest`。只采纳经原文和当前中文用法核实的义项。除非用户明确要求使用个人候选，不加 `--personal`。
 4. **≥15 个研究问题**，按类划分（定义/历史/现状/数据/技术/企业/人物观点/竞争/应用/风险/趋势/战略）。
 5. 中英文关键词矩阵（中/英/学术/企业/政策/数据/券商与投行研报/反方/争议/年份/地域；按需加入“行业深度/公司深度/盈利预测/一致预期/equity research/sell-side research/industry report”等组合词）。
 6. 搜索策略与预期资料类型、研究风险。
@@ -44,6 +46,8 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 
 ## 阶段三 · 论证地图与正式大纲（基于调研，非预设）
 对影响决策的分歧，按 `references/analysis_review.md` 在交付约定的 `analysis_plan` 中登记竞争性解释和预期观察。复杂因果问题拆成 `subquestions`，随研究卡下发。
+
+决策需要解释运行过程或追查根因时，在对应 D 项登记 `focus` 为 `mechanism` 或 `root_cause`。研究卡分派起始条件、过程和结果，综合时为观察标注 `stage`、`method`，另写 `verification`。按 `references/analysis_review.md` 核实能区分不同解释的过程记录或对照观察。只有时间先后或单方自述时保留未决，说明缺口和验证方法。
 从启动记录逐项分配必答问题到章节，离开大纲阶段前将章节和题号写入 `sources/delivery_brief.json` 的 `p0_questions`，按 `references/research_quality.md` 下发给研究者。计划模式在大纲确认时一并处理待定取舍，将用户修正同步到启动记录、大纲和检索任务。
 只为“视觉明显优于段落/表格”的关系、架构、流程、时间轴、象限或竞争格局规划 Diagram Design 图，通常每章不超过 2 张；记录 `fig_id / visual_type / size / detail / profile / source_ids / supports_claim_ids`。简单关系保留 Mermaid 或正文，不机械制图。
 先产出 `sources/stage3_argument_map.yaml`：研究问题、一句话答案、总论点、3–7 个核心分论点、分论点依赖关系、所需正反证据、承载章节与决策含义。再据此产出三级大纲 `sources/stage3_outline.md`。**不默认套用固定 13 章**；历史、人物、政策、企业等材料只有在支撑核心论点时才独立成章，否则放进最相关章节或证据附件。每章列出：读者问题、一句话结论、在总论证中的作用、依赖/交给相邻章节的问题、交付形态、所需正反证据、预期图表与截图。大纲必须是调研结果，不是预设答案的包装。

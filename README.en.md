@@ -25,6 +25,8 @@ Open the [HTML file](examples/helpdesk/report/research_report.html) on GitHub, c
 
 </details>
 
+[Can the evening shift spare one person?](examples/helpdesk/report/explanation.md) The [interactive example](examples/helpdesk/report/explanation.html?raw=true) uses the same simulated data. It follows the work from automatic closure through reopening and review, then shows which missing records could change the scheduling decision.
+
 ## Run a research project
 
 You need Git, [uv](https://docs.astral.sh/uv/), Python 3.13+ and an agent with web search, file access and command execution. Your agent supplies the model and search services. Their usage limits and charges apply.
@@ -58,6 +60,10 @@ uv run python tools/export_report.py projects/my-topic deliverables/my-topic.htm
 Research starts independently by default. Local report indexing and topic tracking are opt-in. Git ignores research projects, exported reports and local watches. Review sensitive data before sharing or passing it to external services.
 
 For Chinese reports, use the [project glossary](references/terminology.md) to agree on terms by meaning. Run `uv run python tools/terminology.py --root projects/my-topic` for a read-only check. Add `--drafts` to review chapters before assembly.
+
+Before drafting, try `uv run python tools/terminology.py --root projects/my-topic --suggest "AI 智能体" --suggest 安全运营`. Five domains offer 37 suggestions. Only `--personal` with `--suggest` reads a local `glossary.local.md`. The project glossary takes precedence. Editorial hints are advisory and never rewrite reports.
+
+For questions about mechanisms or root causes, register a [focus in the outline](references/analysis_review.md). A timeline or a vendor statement alone cannot justify choosing a cause. Authors must show the records, alternatives and a way to test their account. Reviewers still check the underlying sources.
 
 ## Checks and troubleshooting
 

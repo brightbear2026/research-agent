@@ -35,6 +35,8 @@ depth=标准 mode=regular
 
 按[中文术语约定](../references/terminology.md)填写本课题的 `data/glossary.md`。每个概念确定一个正文名称，分开记录同一原词的不同含义。旧报告可直接运行 `uv run python tools/terminology.py --root projects/my-topic` 查看疑似直译及所在行，文件内容不会改变。检查章节草稿时加 `--drafts`。
 
+写作前可运行 `uv run python tools/terminology.py --root projects/my-topic --suggest 安全运营`，查看领域用词和待核问题。选词依据写入本课题，个人候选仅在显式加上 `--personal` 时读取。若问题要求解释机制或根因，按[分析约定](../references/analysis_review.md)登记 `focus`。[模拟案例](../examples/helpdesk/report/explanation.md)展示了结果明确、原因仍需核对时如何写建议。
+
 ## 中断后继续
 
 先找到已有课题目录，用实际目录名替换 `my-topic`。第一条查看阶段和验收状态。第二条用于已登记章节的分章研究阶段。

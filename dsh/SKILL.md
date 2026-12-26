@@ -63,7 +63,11 @@ uv run python tools/check_env.py
 
 宿主没有子代理能力时，按单执行者模式逐章执行同一研究卡，契约见 `<work>/.codex/skills/deep-research-work/SKILL.md`；不要把章节压缩成摘要。无人值守时沿用启动约定；需要人工确认的模式保存进度等待确认。缺少联网、执行或文件权限时说明受影响的活动和产物。
 
+决策需要解释运行过程或追查根因时，在对应 D 项登记 `focus` 为 `mechanism` 或 `root_cause`。研究卡分派起始条件、过程和结果，综合时为观察标注 `stage`、`method`，另写 `verification`。按 `references/analysis_review.md` 核实能区分不同解释的过程记录或对照观察。只有时间先后或单方自述时保留未决，说明缺口和验证方法。
+
 组装前运行 `uv run python tools/terminology.py --root projects/<slug> --drafts`，按原文复核不同译法。优先修正草稿和对应元数据，保留引文、代码与产品原名。
+
+选词可在分章前加 `--suggest 安全运营` 代替 `--drafts`，按 `references/terminology.md` 选择合适的领域。仅当用户明确要求时加 `--personal`。
 
 新课题保留 `review_policy`，标准和深度档在编辑后按 `references/independent_review.md` 复核必答题，交付时注明独立评审或自审。
 
