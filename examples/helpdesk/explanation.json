@@ -1,0 +1,73 @@
+{
+  "analysis_plan": {
+    "D1": {
+      "question": "自动关单节省的工时，能让晚班少排一人吗？",
+      "focus": "mechanism",
+      "hypotheses": {
+        "H1": {
+          "claim": "晚高峰也省下了足够的工时。",
+          "prediction": "在来单量和难度相近的晚班，少排一人后，等候时间和积压量仍能达标。"
+        },
+        "H2": {
+          "claim": "节省的工时分散在全天，晚高峰仍有大量工单需要人工处理。",
+          "prediction": "少排一人后，即使全天总工时下降，晚高峰仍会出现超时或积压。"
+        }
+      }
+    }
+  },
+  "analysis_review": {
+    "D1": {
+      "preferred": null,
+      "judgment": "这批工单一共省下 10 人时。能否从晚班减掉一个岗位，取决于这些时间省在什么时候。",
+      "observations": [
+        {
+          "chapter": "ch01", "evidence": "E1", "source": "S1",
+          "stage": "trigger", "method": "trace",
+          "finding": "1,000 张工单中，系统首次自动关闭了 720 张，其余 280 张转给人工。",
+          "effects": {"H1": "?", "H2": "?"}
+        },
+        {
+          "chapter": "ch01", "evidence": "E2", "source": "S1",
+          "stage": "process", "method": "trace",
+          "finding": "自动关闭的工单中，90 张在七天内重开，又回到人工队列。",
+          "effects": {"H1": "?", "H2": "?"}
+        },
+        {
+          "chapter": "ch02", "evidence": "E3", "source": "S2",
+          "stage": "process", "method": "comparison",
+          "finding": "初次处理从 100 人时降到 56 人时。重开的工单又用了 30 人时，抽检另用 4 人时。",
+          "effects": {"H1": "?", "H2": "?"}
+        },
+        {
+          "chapter": "ch02", "evidence": "E4", "source": "S2",
+          "stage": "outcome", "method": "comparison",
+          "finding": "计入返工和抽检后，人工合计用了 90 人时，比全人工流程少 10%。",
+          "effects": {"H1": "?", "H2": "?"}
+        }
+      ],
+      "comparison": "两种流程处理同一批工单。总工时能说明工作量的变化，排班还要看同一时刻有多少人需要服务。",
+      "gap": "两张表都没有按时段记录来单、返工和等待时间。",
+      "verification": "按半小时统计来单、重开和处理时长。选取来单量和难度相近的晚班，用实际到达顺序分别模拟现有排班和少一人的排班，比较等待时间与班末积压。",
+      "action": "先维持晚班人数，补记分时数据。",
+      "change_if": "如果多个可比晚班的模拟结果都满足事先约定的等待时间和积压上限，再安排有人员备援的小范围试排。"
+    }
+  },
+  "chapters": [
+    {
+      "chapter_id": "ch01",
+      "sources": [{"source_id": "S1", "url": "https://github.com/brightbear2026/research-agent/blob/44b0cbd8f1a82a704bc5f8efafff766761be2128/examples/helpdesk/data/queue.csv"}],
+      "data_points": [
+        {"evidence_id": "E1", "source_ids": ["S1"], "provenance": [{"source_id": "S1", "locator": "queue.csv 第 2 行，第 2 至 4 列", "excerpt": "1000,720,280"}]},
+        {"evidence_id": "E2", "source_ids": ["S1"], "provenance": [{"source_id": "S1", "locator": "queue.csv 第 2 行，第 5 至 6 列", "excerpt": "90,630"}]}
+      ]
+    },
+    {
+      "chapter_id": "ch02",
+      "sources": [{"source_id": "S2", "url": "https://github.com/brightbear2026/research-agent/blob/44b0cbd8f1a82a704bc5f8efafff766761be2128/examples/helpdesk/data/hours.csv"}],
+      "data_points": [
+        {"evidence_id": "E3", "source_ids": ["S2"], "provenance": [{"source_id": "S2", "locator": "hours.csv 第 2 至 3 行，初次、重开和抽检分钟数", "excerpt": "AI辅助,3360,1800,240"}]},
+        {"evidence_id": "E4", "source_ids": ["S2"], "provenance": [{"source_id": "S2", "locator": "hours.csv 第 2 至 3 行，总分钟", "excerpt": "全人工,6000,0,0,6000\n模拟试点,AI辅助,3360,1800,240,5400"}]}
+      ]
+    }
+  ]
+}

@@ -15,6 +15,8 @@
 
 所有入口在启动和分章前读取 [中文术语约定](references/terminology.md)。先核对行业中文用法和原文语境，分章前由主笔填写本课题 `data/glossary.md`，保留 `sources/delivery_brief.json` 的 `glossary_required`。同一概念固定一个正文名称，不同义项分行。缩写首次出现照顾目标读者，业务动作写清谁负责什么。产品名、原话和代码按原文保留。不要把其他课题的译法自动带入本次研究。
 
+分章前按题目选用 `uv run python tools/terminology.py --root <项目名> --suggest 安全运营`。领域可换为企业销售、"AI 智能体"、半导体与算力或财务与经营，跨领域可重复指定 `--suggest`。只采纳经原文和当前中文用法核实的义项。除非用户明确要求使用个人候选，不加 `--personal`。
+
 每章先读本表，新增概念统一交给主笔核定。收齐草稿后运行 `uv run python tools/terminology.py --root <项目名> --drafts`，逐项核对摘要、正文、表格和图注，同时人工检查图内文字。影响事实或指标定义的译法必须在组装前回查原始证据。终检复核最终译法，禁止全局替换。
 
 ## 阶段一的需求澄清
@@ -95,6 +97,8 @@ projects/<课题slug>/
 ## 必答题与终检
 
 涉及决策且存在不同解释时，按 `references/analysis_review.md` 在大纲阶段登记 `analysis_plan`。综合前汇总 `data/analysis_review.json`，在 `report/_synthesis.md` 为每题放一行 `<!-- analysis:D1 -->`。依据不足可保留未决。清单类任务不必虚设假设。
+
+决策需要解释运行过程或追查根因时，在对应 D 项登记 `focus` 为 `mechanism` 或 `root_cause`。研究卡分派起始条件、过程和结果，综合时为观察标注 `stage`、`method`，另写 `verification`。按 `references/analysis_review.md` 核实能区分不同解释的过程记录或对照观察。只有时间先后或单方自述时保留未决，说明缺口和验证方法。
 
 大纲确认前在 `sources/delivery_brief.json` 保留原有约定，补齐 `p0_questions`，例如 `{"ch01":["Q1"]}`。章节元数据的 `research_questions` 沿用题号并标 P0。正文保留回答原句，部分回答或未回答时说明缺口和决策影响。正反共用证据须分别注明适用条件。字段与例子见 `references/research_quality.md`。
 

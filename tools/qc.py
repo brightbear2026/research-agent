@@ -1160,6 +1160,8 @@ def _categorize_warning(msg: str) -> str:
     """按既定前缀把 advisory warning 归类（供 qc_debt.json by_category 统计）。"""
     if msg.startswith("研究评审："):
         return "review"
+    if msg.startswith("中文表达："):
+        return "chinese_style"
     if msg.startswith("术语核对："):
         return "terminology"
     if msg.startswith("已归档死链 "):
@@ -1354,6 +1356,8 @@ def run(
         add_issue(rep, f"术语核对：{issue}", strict)
     for issue in terms.warnings:
         rep.warnings.append(f"术语核对：{issue}")
+    for issue in terms.style:
+        rep.warnings.append(f"中文表达：{issue}")
     if terms.terms and not terms.errors:
         rep.ok.append(f"已比对 {terms.terms} 条课题术语约定，待核 {len(terms.warnings)} 项")
     version = check_claim_ledger(rep, md_text, claim_ledger, strict, citation_baseline)

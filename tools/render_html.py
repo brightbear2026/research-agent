@@ -111,6 +111,8 @@ def format_reading(body: str, nav: list[dict]) -> str:
         "尚未证实": "limit", "证据边界": "limit", "改判条件": "action", "综合分析": "analysis",
         "可能机制": "reason", "另一种解释": "reason", "如何验证": "test", "证据缺口": "limit",
         "为什么": "reason", "证据在哪一章": "locator",
+        "运行机制": "question", "根因分析": "question", "当前判断": "judgment", "尚未定论": "limit",
+        "起始条件": "reason", "过程": "reason", "结果": "reason", "资料范围": "limit",
     }
     def label(match: re.Match) -> str:
         kind = roles.get(match[1].rstrip("：:"))

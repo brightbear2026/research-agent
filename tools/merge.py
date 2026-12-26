@@ -356,6 +356,8 @@ def main() -> int:
     audit = terminology.check(root, [(report_md.name, assembled)])
     for message in audit.warnings:
         print(f"术语待核：{message}", file=sys.stderr)
+    for message in audit.style:
+        print(f"中文表达：{message}", file=sys.stderr)
     if audit.errors:
         sys.exit("✗ 组装前请核对术语。按草稿定位请运行 tools/terminology.py --root <课题目录> --drafts：\n  - " + "\n  - ".join(audit.errors))
     report_md.parent.mkdir(parents=True, exist_ok=True)

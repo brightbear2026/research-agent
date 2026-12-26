@@ -35,6 +35,10 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", "", text)
 
 
+STAGES = {"trigger": "起始条件", "process": "过程", "outcome": "结果"}
+METHODS = {"trace": "过程记录", "comparison": "对照观察", "sequence": "时间顺序", "statement": "来源自述"}
+
+
 def validate_plan(plan: dict) -> None:
     if not isinstance(plan, dict) or not plan:
         raise ValueError("请在 analysis_plan 中登记至少一个需要比较不同解释的问题")
@@ -42,6 +46,8 @@ def validate_plan(plan: dict) -> None:
         if not re.fullmatch(r"D[1-9]\d*", did):
             raise ValueError(f"无效的分析问题 ID {did}")
         _plain(problem, "question", did)
+        if "focus" in problem and problem["focus"] not in ("mechanism", "root_cause"):
+            raise ValueError(f"{did} focus 应为 mechanism 或 root_cause")
         if "subquestions" in problem:
             parts = problem["subquestions"]
             if not isinstance(parts, dict) or len(parts) < 2:
@@ -129,6 +135,42 @@ def _checks(did: str, problem: dict, row: dict, facts: list, multiple: bool) -> 
     return results
 
 
+def _explanation(did: str, problem: dict, row: dict, facts: list[dict]) -> dict:
+    """A chronology or a vendor statement alone cannot establish what happened in between."""
+    mode = problem.get("focus")
+    if not mode:
+        if "verification" in row or any("stage" in f or "method" in f for f in row["observations"]):
+            raise ValueError(f"{did} 请先在大纲中明确分析机制或根因")
+        return {}
+    verification = _plain(row, "verification", did)
+    other_fields = ("judgment", "action", "comparison", "change_if")
+    if row["preferred"] is None:
+        other_fields += ("gap",)
+    if _norm(verification) in {_norm(row[k]) for k in other_fields}:
+        raise ValueError(f"{did} 验证方法须写出具体要核对的记录或对照条件")
+    preferred = row["preferred"]
+    remaining = set(problem["hypotheses"]) - {preferred}
+    recorded = set()
+    for obs, fact in zip(row["observations"], facts, strict=True):
+        stage, method = _plain(obs, "stage", did), _plain(obs, "method", did)
+        if stage not in STAGES or method not in METHODS:
+            raise ValueError(f"{did} 请核实观察所属环节和取证方式")
+        fact.update(stage=stage, method=method)
+        recorded.add(stage)
+        if (preferred and stage == "process" and method in ("trace", "comparison")
+                and fact["tier"] in ("A", "B") and fact["citation_tier"] in ("A", "B")
+                and fact["effects"][preferred] == "+"):
+            remaining.difference_update(k for k, v in fact["effects"].items() if v == "-")
+    if preferred and (set(STAGES) != recorded or remaining):
+        raise ValueError(f"{did} 须有起始条件、过程和结果，并用可区分解释的 A/B 级过程记录或对照观察支持判断。证据不足时保留未决")
+    if not preferred and re.search(
+        r"(?:^|[。！？，；：])(?:已(?:经)?(?:证实|确认|查明))?(?:其|主要|该事件的)?"
+        r"(?:根因|根本原因|唯一原因)(?:是|为|在于)(?!否)", _norm(row["judgment"])
+    ):
+        raise ValueError(f"{did} 证据未决，不可断言已查明根因")
+    return {"focus": mode, "verification": verification}
+
+
 def evaluate(plan: dict, results: dict, chapters: list, citations: list) -> dict:
     """Validate an author's comparison. Only a located source can distinguish hypotheses."""
     validate_plan(plan)
@@ -196,6 +238,7 @@ def evaluate(plan: dict, results: dict, chapters: list, citations: list) -> dict
                     unresolved.difference_update(k for k, v in effects.items() if v == "-")
             facts.append(fact)
             sources.append(source)
+        fields.update(_explanation(did, problem, row, facts))
         groups = len(independent_source_groups(sources))
         if parts:
             fields["checks"] = _checks(did, problem, row, facts, len(chapters) > 1)
@@ -233,12 +276,16 @@ def _render_checks(entry: dict) -> str:
                   "| 可能的解释 | 可以观察到的结果 |", "|---|---|"])
     for option in entry["hypotheses"].values():
         lines.append(f"| {option['claim']} | {option['prediction']} |")
-    for number, check in enumerate(entry["checks"], 1):
+    return _subquestions(lines, entry)
+
+
+def _subquestions(lines: list[str], entry: dict) -> str:
+    for number, check in enumerate(entry.get("checks", []), 1):
         linked = [f for f in entry["facts"] if check["id"] in f["addresses"]]
         refs = "".join(f"[{n}]" for n in dict.fromkeys(f["citation"] for f in linked))
         lines.extend(["", f"**{number:02d}　{check['question']}**{refs}", ""])
         for f in linked:
-            if "metric" not in f and f["addresses"][0] == check["id"]:
+            if "focus" not in entry and "metric" not in f and f["addresses"][0] == check["id"]:
                 lines.extend([f"{f['finding']}[{f['citation']}]", ""])
         if "gap" in check:
             lines.extend([f"**证据缺口** {check['gap']}", ""])
@@ -247,8 +294,37 @@ def _render_checks(entry: dict) -> str:
     return "\n".join(lines)
 
 
+def _render_explanation(entry: dict) -> str:
+    kind = "根因分析" if entry["focus"] == "root_cause" else "运行机制"
+    choice = entry["preferred"]
+    label = "当前判断" if choice else "尚未定论"
+    lines = [f"**{kind}** {entry['question']}", "", f"**{label}** {entry['judgment']}", ""]
+    for stage, title in STAGES.items():
+        facts = [f for f in entry["facts"] if f["stage"] == stage]
+        if not facts:
+            lines.extend([f"缺少{title}证据。", ""])
+        for f in facts:
+            method = METHODS[f["method"]]
+            if "basis" in f:
+                method += "，" + f["basis"]
+            lines.extend([f"**{title}** {f['finding']}[{f['citation']}]（{method}）", ""])
+    lines.extend([entry["comparison"], ""])
+    if entry.get("scope_limit"):
+        lines.extend([f"**资料范围** {entry['scope_limit']}", ""])
+    if not choice:
+        lines.extend([f"**证据缺口** {entry['gap']}", ""])
+    for n, (hid, hypothesis) in enumerate(entry["hypotheses"].items(), 1):
+        label = ("倾向的解释" if hid == choice else "其他解释") if choice else f"待检验的解释 {n}"
+        lines.extend([f"**{label}** {hypothesis['claim']} {hypothesis['prediction']}", ""])
+    lines.extend([f"**如何验证** {entry['verification']}", "", f"**建议行动** {entry['action']}", "",
+                  f"**改判条件** {entry['change_if']}"])
+    return _subquestions(lines, entry)
+
+
 def render(entry: dict) -> str:
     """Write a compact reader-facing passage with the chapter citation numbers."""
+    if "focus" in entry:
+        return _render_explanation(entry)
     if "checks" in entry:
         return _render_checks(entry)
     lines = [f"**{entry['question']}**", "", entry["judgment"], ""]
@@ -291,7 +367,7 @@ def verify_visible(entries: dict, body: str) -> list[str]:
     actual = _paragraphs(body)
     errors = []
     for did, entry in entries.items():
-        if "checks" in entry and render(entry).strip() not in body:
+        if ("checks" in entry or "focus" in entry) and render(entry).strip() not in body:
             errors.append(f"{did} 子问题、证据与验证方法的排列或绑定已改变")
         for expected in sorted(_paragraphs(render(entry))):
             if expected not in actual:

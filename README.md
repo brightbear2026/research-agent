@@ -30,6 +30,8 @@
 
 以上截图均由 Chromium 打开这份样稿后截取。样例使用[两张可复算的模拟数据表](examples/helpdesk/README.md)，仅演示阅读与取证方式。另有[厂商比较样章](examples/vendor-comparison.html)、[分析图示例](examples/diagram-design/README.md)和[证据矩阵](examples/minimal/evidence/evidence_matrix.csv)可查看。
 
+**再追问一步，晚班能少排一人吗？** 初次处理省下 44 人时，返工和抽检又花了 34 人时。工时表没有记录这些工作发生在哪个时段。[看分析过程](examples/helpdesk/report/explanation.md)或[下载 HTML](examples/helpdesk/report/explanation.html?raw=true)，检查两种解释分别需要什么证据。
+
 ## 快速开始
 
 **只想试读？** 在 [HTML 样稿页](examples/helpdesk/report/research_report.html)点击 **Download raw file**，保存后用浏览器打开。试读无需安装依赖、登录模型或配置 API Key。GitHub 网页可能直接显示源码。
@@ -97,6 +99,19 @@ Linux 缺少浏览器系统库时，可用 `uv run playwright install --with-dep
 uv run python tools/export_report.py projects/my-topic deliverables/my-topic.html
 ```
 
+## 让各章说同一种专业语言
+
+例如，`token` 在模型计量中可以译为“词元”，在身份认证中可以译为“令牌”。同一篇报告可以同时用到两种含义。分章前让主笔按语境记录到[课题术语表](references/terminology.md)，并注明依据。
+
+在仓库根目录运行下列命令，把 `my-topic` 换成已创建的课题。第一条查看候选用语与调研问题，第二条检查已写好的章节。
+
+```bash
+uv run python tools/terminology.py --root projects/my-topic --suggest 安全运营 --suggest "AI 智能体"
+uv run python tools/terminology.py --root projects/my-topic --drafts
+```
+
+内置 37 组候选表达，另可选择企业销售、半导体与算力、财务与经营。命令只读。编辑建议会标明所在行，方便核对“赋能”具体指什么操作，或“设计目标”是否被误写成实际效果。
+
 ## 编辑后如何核对结论
 
 “人工工时减少 10%”与“高峰期坐席可以减少 10%”用的是同一个数字。前者可以从工时记录核对，后者还需要高峰负荷和等待时间。新版会提示这类指标变化。
@@ -110,14 +125,14 @@ uv run python tools/export_report.py projects/my-topic deliverables/my-topic.htm
 | 同一个英文词，为什么各章译法不同？ | [按语境登记术语](references/terminology.md)，在组装和终稿阶段核对译法。专名与原始引文保留原样。 |
 | 两个数字能直接比较吗？ | 记录统计对象、时间、单位和分母。把口径差异放在数字旁。 |
 | 几篇文章是否都在转述同一条消息？ | 按原始生产者归组，区分独立证据、转载和相反材料。 |
-| 还有其他解释吗？ | 对关键决策登记竞争性解释，逐项给出观察、缺口和改变判断的条件。 |
+| 怎样区分先后关系和根因？ | [核对过程证据](references/analysis_review.md)，列出其他解释、验证方法和改判条件。只有发生顺序或单方陈述时保留未决。 |
 | 润色后有没有改错数字？ | 组装时冻结声明和引用，交付前核对终稿、HTML、图像与编号。 |
 
 自动检查能发现漏引、缺图和部分表述漂移。原文是否支持因果判断、样本是否有代表性，仍需要人复核。交付前请查看待核清单，尤其是来源失效和文献匹配警告。
 
 ## 数据与隐私
 
-新课题默认独立启动。跨报告索引和专题跟踪需要显式运行，不会把旧结论自动写进新研究。`projects/`、`deliverables/`、个人订阅和本地快照默认由 Git 忽略。使用外部模型和搜索工具时，仍需遵守所在组织的数据要求。转发前检查原始截图、链接和报告中的敏感内容。
+新课题默认独立启动。个人用词文件 `glossary.local.md` 默认由 Git 忽略，选词命令仅在加上 `--personal` 时读取。跨报告索引和专题跟踪需要显式运行，不会把旧结论自动写进新研究。`projects/`、`deliverables/`、个人订阅和本地快照默认由 Git 忽略。使用外部模型和搜索工具时，仍需遵守所在组织的数据要求。转发前检查原始截图、链接和报告中的敏感内容。
 
 ## 继续使用
 

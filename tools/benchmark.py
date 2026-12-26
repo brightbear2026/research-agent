@@ -150,8 +150,8 @@ def prepare(left: Path, right: Path, decision: str):
             "efficiency": efficiency(arm["usage"], brief.get("benchmark_budget")),
             "usage_digest": digest({"usage": arm["usage"]}),
         }
-    for field in ("question", "hypotheses"):
-        if sides["left"]["analysis"][field] != sides["right"]["analysis"][field]:
+    for field in ("question", "hypotheses", "focus"):
+        if sides["left"]["analysis"].get(field) != sides["right"]["analysis"].get(field):
             raise ValueError("问题或竞争性解释已变化。请另立评测任务，不能按同题计算增量。")
     if scopes.get("left") != scopes.get("right"):
         raise ValueError("两稿研究口径不同或仅一稿登记口径，请另立评测基线")
