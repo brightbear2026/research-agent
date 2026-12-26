@@ -20,10 +20,14 @@ Open the [HTML file](examples/helpdesk/report/research_report.html) on GitHub, c
 
 **Read by figure.** The HTML outline links to a flow diagram of reopened tickets, a waterfall chart of hours saved and spent, and a decision tree for changing shifts. Enlarge a figure, inspect its source table or follow the citation. [Authoring guide](references/report_visuals.md) also covers bar charts and annual trends.
 
+[![Flow chart showing 90 reopened tickets joining 280 direct handoffs](docs/images/flow.png)](examples/helpdesk/report/research_report.html?raw=true)
+
 <details>
-<summary>See the chapter comparing handling time, reopened tickets and quality checks in dark mode</summary>
+<summary>View the waterfall chart and the staffing decision tree</summary>
 
 [![Chapter two in dark mode with a breakdown of the 10-hour saving](docs/images/chapter.png)](examples/helpdesk/report/research_report.md)
+
+[![Checks required before trying a new staffing schedule](docs/images/decision.png)](examples/helpdesk/report/research_report.html?raw=true)
 
 </details>
 

@@ -14,6 +14,8 @@
 
 [分析输入](explanation.json)把大纲问题、综合记录和两章的证据定位放在一起，便于对照。实际课题的文件位置见[分析约定](../../references/analysis_review.md)。测试用公开的 `data/citations.csv` 绑定引用，校验摘录和正文，再重新渲染并逐字节比对 HTML。
 
+[![两种解释各自预测什么，下一步如何验证](../../docs/images/verification.png)](report/explanation.html?raw=true)
+
 ## 自己算一遍
 
 | 问题 | 算法 | 原表 |
