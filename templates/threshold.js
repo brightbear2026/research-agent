@@ -11,7 +11,7 @@ all('article > .threshold-table').forEach(table => {
   const values = [];
   for (const row of table.querySelectorAll('tbody tr')) {
     if (row.cells.length !== 3) return;
-    const verdict = row.cells[2].textContent;
+    const verdict = row.cells[2].textContent.split('（与资料')[0];
     if (verdict.startsWith('不纳入')) continue;
     const raw = row.cells[1].textContent.normalize('NFKC').match(/^(\d+(?:\.\d{1,2})?)%$/);
     if (!raw || !['达到','未达到'].includes(verdict)) return;
@@ -30,7 +30,7 @@ all('article > .threshold-table').forEach(table => {
   panel.innerHTML = '<div class="trial-head"><strong>如果调整门槛，判断会变吗？</strong><button type="button"></button></div>' +
     '<p class="trial-result" aria-live="polite"></p><div class="trial-scale" aria-hidden="true"></div>' +
     '<input type="range" aria-label="模拟门槛，单位为百分比"><div class="trial-range"></div>' +
-    '<small>圆点表示不同的同口径读数。拖动只改变模拟门槛，原始判断保留。</small>';
+    '<small>实心点达标，空心点未达标。拖动滑块可模拟其他门槛，原报告的判断保持不变。</small>';
   const slider = panel.querySelector('input'), scale = panel.querySelector('.trial-scale');
   slider.min = min / 100;
   slider.max = max / 100;
@@ -38,15 +38,16 @@ all('article > .threshold-table').forEach(table => {
   const reset = panel.querySelector('button');
   reset.textContent = '恢复 ' + percent(goal);
   // Only label the two extremes. The table contains every source and precise value.
-  const showLabels = (high - low) / (max - min) > .19;
+  const showLabels = (high - low) / (max - min) > .26;
   for (const v of points) {
     const mark = document.createElement('span');
     mark.style.left = 100 * (v-min) / (max-min) + '%';
     mark.title = percent(v);
     if (showLabels && (v === low || v === high)) {
-      mark.dataset.label = percent(v);
-      if (v === min) mark.classList.add('left-limit');
-      if (v === max) mark.classList.add('right-limit');
+      const label = document.createElement('b');
+      label.style.left = 'clamp(26px, ' + mark.style.left + ', calc(100% - 26px))';
+      label.textContent = percent(v);
+      scale.append(label);
     }
     scale.append(mark);
   }
@@ -60,8 +61,8 @@ all('article > .threshold-table').forEach(table => {
     const met = points.map(v => direction === '不低于' ? v >= boundary : v <= boundary);
     const result = met.every(Boolean) ? '全部读数都达到门槛' : met.some(Boolean) ?
       '不同记录给出相反判断' : '全部读数都未达到门槛';
-    [...scale.children].forEach((node,i) => node.classList.toggle('met',met[i]));
-    panel.querySelector('.trial-result').textContent = '模拟条件为' + direction + ' ' + percent(boundary) + '，' + result + '。';
+    scale.querySelectorAll('span').forEach((node,i) => node.classList.toggle('met',met[i]));
+    panel.querySelector('.trial-result').textContent = direction + ' ' + percent(boundary) + ' 时，' + result + '。';
     slider.setAttribute('aria-valuetext', percent(boundary));
     reset.disabled = boundary === goal;
   }

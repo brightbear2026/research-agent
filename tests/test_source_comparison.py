@@ -31,6 +31,19 @@ def check_threshold(browser, folder):
     lab = page.locator(".threshold-lab")
     slider = lab.locator("input")
     expect(lab.locator(".trial-scale span")).to_have_count(2)
+    def check_labels():
+        labels = lab.locator(".trial-scale b")
+        expect(labels).to_have_text(["86%", "92%"])
+        left, right = labels.evaluate_all("""nodes => nodes.map(n => {
+          const r = n.getBoundingClientRect();
+          return {height:r.height, lineHeight:parseFloat(getComputedStyle(n).lineHeight),
+                  left:r.left, right:r.right, bottom:r.bottom};
+        })""")
+        assert left["right"] < right["left"]
+        for label in (left, right):
+            assert label["height"] <= label["lineHeight"] + 1
+            assert label["bottom"] <= lab.locator(".trial-scale").bounding_box()["y"] + 1
+    check_labels()
     expect(slider).to_have_value("90")
     rule = page.locator(".line.threshold")
     rule.evaluate("el => el.scrollIntoView({block:'start'})")
@@ -54,6 +67,7 @@ def check_threshold(browser, folder):
     expect(slider).to_have_value("90")
     expect(lab).to_contain_text("相反判断")
     page.set_viewport_size({"width": 390, "height": 844})
+    check_labels()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert page.locator(".threshold-table").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
     lab.evaluate("el => el.scrollIntoView({block:'center'})")
@@ -88,6 +102,7 @@ class SourceComparisonTests(unittest.TestCase):
         entry = self.evaluate()
         review = entry["cross_source"]
         self.assertEqual(review["shared"], [[0, 1], [2, 4]])
+        self.assertIn("达到（与资料[1]同源）", analysis_review.render(entry))
         self.assertEqual(review["decision"]["independent"], 2)
         self.assertEqual(review["decision"]["range"], ["86%", "92%"])
         self.assertEqual(review["decision"]["status"], "split")
@@ -120,7 +135,9 @@ class SourceComparisonTests(unittest.TestCase):
         self.assertEqual(self.decision()["status"], "missing")
 
     def test_figure_must_be_an_exact_source_value(self):
-        for wrong in ("192%", "92个百分点", "92.5%", "约92%", "不低于92%", "84%至92%", "92%–94%"):
+        for wrong in ("192%", "92个百分点", "92.5%", "约92%", "不低于92%", "84%至92%", "92%–94%",
+                      "不足 92%", "低于92%", ">= 92%", "介于86%和92%之间", "92% ± 2%", "up to 92%",
+                      "No more than 92%", "92% or higher", "86% to 92%", "92% to 94%"):
             with self.subTest(wrong=wrong), self.assertRaises(ValueError):
                 self.chapters[0]["data_points"][0]["provenance"][0]["excerpt"] = wrong
                 self.evaluate()

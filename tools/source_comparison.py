@@ -71,6 +71,18 @@ def _refs(facts, indexes):
     return "".join(f"[{c}]" for c in dict.fromkeys(facts[i]["citation"] for i in indexes))
 
 
+_BOUND_PREFIX = re.compile(
+    r"(?:[<>]=?|[≤≥≈~±]|至少|至多|最多|最低|最高|低于|高于|小于|大于|超过|不足|不到|"
+    r"接近|将近|近|约为?|估计为?|预计为?|(?:\d|%)\s*[-–—至到]|"
+    r"\b(?:at (?:least|most)|up to|over|under|above|below|nearly|roughly|around|about|"
+    r"approx(?:imately|\.)?|(?:more|fewer|less|greater) than|\d+(?:\.\d+)?%?\s+to))$", re.I
+)
+_BOUND_SUFFIX = re.compile(
+    r"(?:以上|以下|左右|上下|之间|[~–—±+-]|(?:至|到)\s*\d|(?:或更[高低多少])|"
+    r"(?:(?:or (?:more|less|higher|lower)|and above)\b|to\s+\d))", re.I
+)
+
+
 def _point_in(text, raw, number):
     # Reject a range endpoint, estimate or bound even if its digits occur verbatim.
     raw = _norm(raw)
@@ -80,9 +92,7 @@ def _point_in(text, raw, number):
     for match in re.finditer(r"(?<![\d.])" + re.escape(raw) + r"(?![\d.]\d)", text):
         before = text[:match.start()].rstrip()
         after = text[match.end():].lstrip()
-        if re.search(r"(?:[<>≤≥≈~]|至少|至多|不低于|不高于|小于|大于|超过|约为?|[0-9%]\s*[-–—至到])$", before):
-            continue
-        if re.match(r"(?:以上|以下|左右|上下|[~–—-]|(?:至|到)\s*\d)", after):
+        if _BOUND_PREFIX.search(before) or _BOUND_SUFFIX.match(after):
             continue
         return True
     return False
@@ -148,6 +158,8 @@ def assess(did, problem, row, facts, sources):
     observed = [i for i, f in enumerate(facts) if f.get("kind") not in ("inference", "hypothesis")]
     groups = independent_source_groups([sources[i] for i in observed])
     source_ids = {id(s): g for g, group in enumerate(groups) for s in group}
+    if any(id(sources[i]) not in source_ids for i in observed):
+        raise ValueError(f"{did} 无法识别来源，请核对原始链接及发布机构")
     producers = {i: source_ids[id(sources[i])] for i in observed}
     members = defaultdict(list)
     for i in observed:
@@ -192,12 +204,14 @@ def assess(did, problem, row, facts, sources):
     return result
 
 
-def _decision_lines(decision, facts):
+def _decision_lines(decision, facts, shared):
     rule = decision["rule"]
     lines = [f"**决策门槛** {rule['indicator']}{DIRECTIONS[rule['direction']]} {rule['threshold']}。"
              f"{rule['period']}，{rule['scope']}。{rule['basis'].rstrip('。')}。", ""]
     if decision["readings"]:
         lines.extend(["| 数据记录 | 读数 | 与门槛对照 |", "|---|---|---|"])
+    groups = {i: group[0] for group in shared for i in group}
+    first_seen = {}
     for r in decision["readings"]:
         f = facts[r["index"]]
         measure = r["measure"]
@@ -210,6 +224,10 @@ def _decision_lines(decision, facts):
             status = "不纳入，" + "，".join(reasons)
         else:
             status = "达到" if r["met"] else "未达到"
+            if r["index"] in groups:
+                first = first_seen.setdefault(groups[r["index"]], f["citation"])
+                if first != f["citation"]:
+                    status += f"（与资料[{first}]同源）"
         lines.append(f"| {name}[{f['citation']}] | {measure['value']} | {status} |")
     if decision["readings"]:
         lines.append("")
@@ -235,7 +253,7 @@ def render(entry):
     if not review:
         return []
     facts, hypotheses = entry["facts"], entry["hypotheses"]
-    lines = _decision_lines(review["decision"], facts) if "decision" in review else []
+    lines = _decision_lines(review["decision"], facts, review["shared"]) if "decision" in review else []
     for ids in review["shared"]:
         lines.extend([f"**同源材料** {_refs(facts, ids)} 来自同一来源组，核对独立性时只计一次。", ""])
     pairs = set()
