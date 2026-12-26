@@ -13,9 +13,10 @@ from typing import Any
 
 
 if __package__:
-    from . import meaning
+    from . import meaning, report_visuals
 else:
     import meaning
+    import report_visuals
 
 
 LEDGER_VERSION = 2
@@ -119,7 +120,7 @@ def _bindings(text: str, *, known: dict | None = None) -> dict[str, list[list[st
 
 def _editor_checks(text: str) -> dict:
     # Recompute from the authenticated assembly for old and new ledgers alike.
-    return {"meaning_rows": meaning.rows(text),
+    return {"meaning_rows": meaning.rows(text), "visual_rows": report_visuals.signatures(text),
             "plain_entities": extract_anchors(text.replace("**", ""))["entities"]}
 
 
@@ -221,6 +222,12 @@ def audit_text(final_text: str, ledger: dict[str, Any]) -> dict[str, list[str]]:
         if removed:
             warnings.append(f"编辑阶段删除了{label}锚点：{removed[:20]}")
 
+    if "visual_rows" in ledger:
+        try:
+            if ledger["visual_rows"] != report_visuals.signatures(final_text):
+                errors.append("图表的类型、表头、行关系或来源发生变化，请先更新数据再组装")
+        except ValueError as exc:
+            errors.append(str(exc))
     rows = ledger.get("meaning_rows")
     if rows is not None:
         if not isinstance(rows, list) or not all(

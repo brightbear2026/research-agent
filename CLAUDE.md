@@ -78,7 +78,8 @@
 ## 引用与单一事实源
 - 正文用 `[n]` 编号引用，每个 `[n]` 必须在 `data/citations.csv` 中登记（作者/标题/出版物/日期/DOI/原始链接/访问日期/页码）。
 - **Markdown 为规范叙事（canonical）**：`report/_assembled_report.md` 是确定性组装稿，经 `report-editor` 只做压缩、去重和重组后生成 `report/research_report.md` 终稿；HTML 再由 `tools/render_html.py` 从终稿 + 旁路索引派生，禁止两版分别手写。
-- 自制图表标题统一标「数据来源：根据公开资料整理/计算」，不得冒充机构原图。
+- **报告图解**：按 `references/report_visuals.md` 在章节草稿中写带来源的图题与数据表。关键数量差异、增减、流向及决策分支就近作图，完整观察过程与替代解释由阅读器串联。内嵌图注明整理依据，保留原表，不占独立图片编号。复杂架构走下方结构图流程。
+- 独立自制图表标题统一标「数据来源：根据公开资料整理/计算」，不得冒充机构原图。
 - **分析与证据呈现**：比较章先按读者的决策维度对齐来源，写出差异、反证和适用条件。正文就近展示分析图表和需要辨认细节的证据局部；仅供复核的已采集原图用普通链接（相对报告目录，如 `[查看完整截图](../images/FIG-005.png)`）。普通资料用来源引用。执行细则见 `templates/research_card.md`。
 - **结构化关系图优先 Diagram Design，Mermaid 为降级路径**：仅当视觉明显优于段落/表格时生成结构图。宿主可发现 `diagram-design` skill 时，输出可审查的 `diagrams/FIG-NNN.html`，再由 `tools/diagram_assets.py` 校验并导出 `images/FIG-NNN.png`；不可发现时用 Mermaid。生成图只是“根据公开资料整理”的解释性资产，不是证据或机构原始截图，必须在 chapter meta 的 `diagrams` 中关联 `source_ids` 与 `supports_claim_ids`。**禁止手画 ASCII 框线图**。
 

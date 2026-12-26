@@ -21,6 +21,11 @@ from jinja2 import Environment, FileSystemLoader
 from markdown_it import MarkdownIt
 import yaml
 
+if __package__:
+    from . import report_visuals
+else:
+    import report_visuals
+
 TEMPLATE_DIR = (Path(__file__).resolve().parent.parent / "templates")
 
 
@@ -380,10 +385,13 @@ def render_body(md_path: Path, root: Path) -> tuple[dict, list[dict], str, str, 
                     + html_escape(source, quote=False) + "</div>\n")
         return _orig_fence(tokens, idx, options, env)
     md.renderer.rules["fence"] = _fence
-    body_html = md.render(body_md)
+    citations = load_csv_dicts(root / "data" / "citations.csv")
+    body_html = report_visuals.illustrate(md, body_md, {r.get("id") for r in citations})
 
     body_html, nav = assign_heading_ids(body_html)
     body_html = format_reading(body_html, nav)
+    if meta.get("visuals") is True:
+        body_html = report_visuals.reasoning(body_html)
     body_html = render_inline_tags(body_html)
     figures = load_csv_dicts(root / "data" / "figures.csv")
     body_html = enhance_figures(body_html, figures)
@@ -391,7 +399,6 @@ def render_body(md_path: Path, root: Path) -> tuple[dict, list[dict], str, str, 
     body_html = wrap_tables(body_html)
     body_html, cited = link_citations(body_html)
 
-    citations = load_csv_dicts(root / "data" / "citations.csv")
     # 若 MD 已含参考文献（由 merge.py 写入），则不重复注入，避免 HTML 出现双份
     refs_html = "" if re.search(r'<li\b[^>]*\bid="ref-\d+"', body_html) else build_refs(citations, cited)
 
@@ -429,7 +436,10 @@ def main() -> None:
     out_path = Path(args.out).resolve() if args.out else md_path.with_suffix(".html")
 
     root = Path(args.root).resolve() if args.root else _infer_root(md_path)
-    render(md_path, out_path, root, Path(args.template).resolve())
+    try:
+        render(md_path, out_path, root, Path(args.template).resolve())
+    except ValueError as exc:
+        ap.error(str(exc))
 
 
 def _infer_root(md_path: Path) -> Path:

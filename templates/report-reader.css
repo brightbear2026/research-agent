@@ -207,3 +207,87 @@ dialog.reference {width:min(580px,92vw)}
   a {color:inherit;text-decoration:none}
   .cite a {color:var(--teal)}
 }
+
+/* Charts and paths share the reader's type and ink in both themes. */
+.visual-index {margin:0 0 12px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.visual-index a {display:block;padding:7px 0 2px;font-size:13px}
+.searching .visual-index {display:none}
+.report-visual {border-block:1px solid var(--line);padding:16px 0 12px;margin:2em auto}
+.viz-label {display:flex;gap:1em;align-items:baseline;font-size:14px;font-weight:650;color:var(--teal)}
+.viz-label span {font-weight:400;color:var(--sub);font-size:13px}
+.viz-label button {margin-left:auto;flex:none;font-weight:400;font-size:13px}
+.report-visual figcaption {border:0;padding:0;margin:8px 0 20px;color:var(--ink);font:700 clamp(19px,2vw,25px)/1.55 var(--serif);text-wrap:pretty}
+.report-visual details {margin-top:16px}
+.viz-plot {overflow:auto;container-type:inline-size;max-width:100%;font-variant-numeric:tabular-nums}
+.viz-plot svg {display:block;margin:auto;width:100%;height:auto;max-width:1160px;fill:var(--ink);font:16px var(--sans);font-variant-numeric:tabular-nums}
+.viz-plot .compact {display:none;font-size:12px;max-width:485px}
+.viz-plot .axis {fill:var(--sub);font-size:.94em}
+.viz-plot :is(.node,.number,.value,.weight) {font-weight:650}
+.viz-plot .number {font-size:1.3em}
+.viz-plot .value {font-size:1.09em}
+.viz-plot .band-0 {fill:var(--teal);opacity:.44}
+.viz-plot .band-1 {fill:var(--rust);opacity:.8}
+.viz-plot .band-2 {fill:var(--sub);opacity:.42}
+.viz-plot .weight {paint-order:stroke;stroke:var(--paper);stroke-width:5px;stroke-linejoin:round}
+.viz-plot :is(.measure-bar,.fall,circle) {fill:var(--teal)}
+.viz-plot .rise {fill:var(--rust)}
+.viz-plot :is(.bridge,.axis-line,.series) {fill:none;stroke:var(--sub)}
+.viz-plot .bridge {stroke-dasharray:4 3}
+.viz-plot .series {stroke:var(--teal);stroke-width:3}
+.viz-plot circle {stroke:var(--paper);stroke-width:2px}
+@container (max-width:619px) {
+  .viz-plot .wide {display:none}
+  .viz-plot .compact {display:block}
+}
+#content .viz-plot {min-width:710px}
+.decision-path {margin:0;padding:0;list-style:none;line-height:1.6}
+.decision-path li {margin:0;display:grid;grid-template-columns:1fr 1fr;column-gap:62px;align-items:center}
+.decision-path .gate {font-weight:650;display:flex;gap:.8em;align-items:baseline}
+.decision-path .gate span {flex:none;white-space:nowrap;color:var(--teal);font-size:.88em}
+.decision-path :is(.exit,.pass) {position:relative;display:flex;align-items:baseline;gap:12px}
+.decision-path b {flex:none;font-size:.85em}
+.decision-path .exit b {color:var(--rust)}
+.decision-path .pass {grid-column:1;padding:16px 0 16px 40px;color:var(--sub);font-size:.92em}
+.decision-path .pass b {color:var(--teal)}
+.decision-path li:last-child .pass {grid-column:1/-1;padding-bottom:0;color:var(--teal);font-weight:650;font-size:1em}
+.exit:before,.pass:before,.trace-path p:not(:last-child):after,.test-path .test:before {content:"";position:absolute;display:block}
+.exit:before {width:40px;left:-54px;top:calc(50% - 5px);height:10px;background:var(--rust);clip-path:polygon(0 44%,78% 44%,78% 0,100% 50%,78% 100%,78% 56%,0 56%)}
+.pass:before,.trace-path p:not(:last-child):after,.test-path .test:before {width:10px;background:var(--teal);clip-path:polygon(44% 0,56% 0,56% calc(100% - 8px),100% calc(100% - 8px),50% 100%,0 calc(100% - 8px),44% calc(100% - 8px))}
+.pass:before {left:4px;top:6px;bottom:6px}
+.trace-path,.test-path {max-width:var(--measure);margin:2em auto;line-height:1.75}
+.trace-path {counter-reset:stage}
+.trace-path p {position:relative;padding:0 0 22px 48px;margin:0;counter-increment:stage}
+.trace-path p:last-child {padding-bottom:0}
+.trace-path p:before {content:counter(stage,decimal-leading-zero);position:absolute;left:0;color:var(--teal);font-weight:650;font-variant-numeric:tabular-nums}
+.trace-path p:after {top:31px;bottom:4px;left:5px}
+.test-path {display:grid;grid-template-columns:1fr 1fr;gap:44px 32px}
+.test-path p {position:relative;margin:0}
+.test-path strong:first-child {display:block;color:var(--teal);margin:0 0 6px;font-size:.93em}
+.test-path p:nth-child(2) strong:first-child {color:var(--rust)}
+.test-path p:not(.test):after {content:"";position:absolute;bottom:-18px;left:50%;width:calc(50% + 16px);height:14px;border-bottom:1px solid var(--sub);border-left:1px solid var(--sub)}
+.test-path p:nth-child(2):after {left:-16px;border-left:0;border-right:1px solid var(--sub)}
+.test-path .test {grid-column:1/-1;background:var(--wash);padding:14px 20px}
+.test-path .test:before {left:calc(50% - 5px);top:-27px;height:25px}
+@container (max-width:574px) {
+  .decision-path {font-size:15px}
+  .decision-path li {column-gap:30px}
+  .decision-path .gate,.decision-path :is(.exit,.pass) {gap:6px}
+  .decision-path .pass {padding-left:23px}
+  .exit:before {left:-27px;width:22px}
+}
+@media(max-width:620px) {
+  .test-path {display:block;border-left:1px solid var(--line);padding-left:18px}
+  .test-path p:not(.test) {margin-bottom:22px}
+  .test-path p:not(.test):after {left:-19px;top:12px;width:12px;height:0;border:0;border-top:1px solid var(--sub)}
+  .test-path .test:before {left:-23px;top:-19px;height:25px}
+  .trace-path p {padding-left:35px}
+}
+@media print {
+  .viz-label button {display:none}
+  .viz-plot {overflow:visible}
+  .viz-plot svg {min-width:0!important}
+  .trace-path,.test-path,.viz-plot {break-inside:avoid}
+}
+.predictions td:first-child {position:relative;padding-right:38px}
+.predictions td:first-child:after {content:"→";position:absolute;right:8px;top:calc(50% - 1em);color:var(--teal);font-size:1.25em}
+.viz-plot .series ~ .value {paint-order:stroke;stroke:var(--paper);stroke-width:4px}

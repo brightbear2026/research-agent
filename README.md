@@ -17,14 +17,20 @@
 
 [![模拟案例的报告首页，显示决策问题、排班判断，以及自动关单率、重开率、人工工时降幅的三种统计口径](docs/images/report.png)](examples/helpdesk/report/research_report.md)
 
+**按图阅读。** 打开 HTML 目录，先从流向图看 90 张工单如何回到人工队列，再用瀑布图核对 44 人时的节省为何只剩 10 人时。最后沿决策图逐步判断是否具备调整排班的条件。每张图都能放大、查看原表和追溯出处。还支持同口径对比图和年度趋势图。[给自己的报告加图](references/report_visuals.md)
+
+[![工单流向图，630 张七天内未重开，90 张重开和 280 张首次转人工组成 370 张人工工单](docs/images/flow.png)](examples/helpdesk/report/research_report.html?raw=true)
+
 **用半分钟验证这个判断。** 下载 [HTML 文件](examples/helpdesk/report/research_report.html?raw=true)，在浏览器里打开，点击「10%」这一行的上标 `2`。你会看到工时表的出处。按 `Esc` 回到正文，再从目录跳到第二章，核对 100 人时是怎样变成 90 人时的。
 
 [![点击正文上标后，同页显示人工工时对照表的来源和链接](docs/images/citation.png)](examples/helpdesk/data/hours.csv)
 
 <details>
-<summary>再看一页 · 第二章如何把返工和抽检算回总工时（深色模式）</summary>
+<summary>展开看工时瀑布图和排班决策图</summary>
 
-[![第二章的工时对照表，首次人工处理节省 44 人时，扣除返工 30 人时和抽检 4 人时，净节省 10 人时](docs/images/chapter.png)](examples/helpdesk/report/research_report.md)
+[![第二章的工时瀑布图，首次人工处理节省 44 人时，扣除返工 30 人时和抽检 4 人时，净节省 10 人时](docs/images/chapter.png)](examples/helpdesk/report/research_report.md)
+
+[![决策图，按分时记录、高峰负荷和等待时间逐步判断能否试调班次](docs/images/decision.png)](examples/helpdesk/report/research_report.html?raw=true)
 
 </details>
 

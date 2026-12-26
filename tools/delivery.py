@@ -72,11 +72,16 @@ def html_errors(md: Path, root: Path) -> list[str]:
         return ["HTML 未生成，请运行 render_html.py"]
     problems = []
     try:
-        actual = _Document(html.read_text(encoding="utf-8"))
+        markup = html.read_text(encoding="utf-8")
+        actual = _Document(markup)
         if not actual.text:
             return ["HTML 正文为空"]
         meta, nav, body, refs, _ = render_body(md, root)
         expected = _Document(body)
+        # Geometry carries meaning. A swapped band or a shortened column leaves text intact.
+        visuals = r'<figure class="report-visual".*?</figure>'
+        if re.findall(visuals, body, re.S) != re.findall(visuals, markup, re.S):
+            problems.append("HTML 图解与原始数据表不一致，请重新渲染")
         if not expected.text or expected.text not in actual.text:
             problems.append("HTML 与 Markdown 正文不一致，请重新渲染")
         title = re.sub(r"\s+", "", str(meta.get("title") or ""))

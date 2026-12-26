@@ -58,21 +58,63 @@ def capture_demo(folder: Path):
             expect(page.locator("html")).to_have_attribute("data-theme", "dark")
             page.locator("#outline .group-head a").filter(has_text="节省的时间").click()
             expect(page.locator("#outline a[aria-current]")).to_contain_text("节省的时间去了哪里")
-            bottom = page.locator(".expand").last.evaluate("t => t.getBoundingClientRect().bottom")
+            page.locator("h2", has_text="按同一口径计算人工投入").evaluate(
+                "t => t.scrollIntoView({block:'start'})")
+            bottom = page.locator('[data-visual="waterfall"]').evaluate("t => t.getBoundingClientRect().bottom")
+            assert 0 < bottom <= 860, "深色模式截图未完整包含瀑布图"
             page.screenshot(path=folder / "chapter.png", animations="disabled",
                             clip={"x": 0, "y": 0, "width": 1180, "height": bottom + 10})
             page.locator("#theme").click()
             page.locator("#filter").fill("人工投入")
             page.locator("#outline .sub a:visible").filter(has_text="按同一口径计算人工投入").click()
             expect(page.locator("h2", has_text="按同一口径计算人工投入")).to_be_in_viewport()
-            page.locator(".expand").last.click()
+            page.locator('article > .table-wrap:has-text("两种流程的差额") + button.expand').click()
             expect(page.locator("#content table")).to_be_visible()
             page.locator("#close").click()
+            page.locator("#filter").fill("")
+            expect(page.locator(".visual-index a")).to_have_count(3)
+            page.locator(".visual-index summary").click()
+            page.locator(".visual-index a").first.click()
+            flow = page.locator('[data-visual="flow"]')
+            expect(flow).to_be_in_viewport()
+            for kind in ("flow", "waterfall", "decision"):
+                figure = page.locator(f'[data-visual="{kind}"]')
+                figure.evaluate("el => el.scrollIntoView({block:'center'})")
+                figure.screenshot(path=folder / (kind + ".png"), animations="disabled")
+                trigger = figure.locator(".viz-label button")
+                trigger.click()
+                expect(page.locator("#content .viz-plot")).to_be_visible()
+                assert page.evaluate("new Set([...document.querySelectorAll('[id]')].map(x=>x.id)).size"
+                                     "=== document.querySelectorAll('[id]').length")
+                page.keyboard.press("Escape")
+                expect(trigger).to_be_focused()
+                figure.locator("summary").click()
+                expect(figure.locator("table")).to_be_visible()
+                figure.locator("summary").click()
+            def check_plots(mode):
+                expect(page.locator(f"article .viz-plot svg.{mode}:visible")).to_have_count(2)
+                assert page.locator(".viz-plot svg:visible").evaluate_all("""plots => plots.every(svg => {
+                    const box = svg.viewBox.baseVal;
+                    return [...svg.querySelectorAll('text')].every(t => {
+                        const b = t.getBBox();
+                        return b.x >= -1 && b.y >= -1 && b.x+b.width <= box.width+1 && b.y+b.height <= box.height+1;
+                    });
+                })"""), "图中有文字未能完整显示"
+            check_plots("wide")
+            page.locator(".visual-index summary").click()
             page.set_viewport_size({"width": 390, "height": 844})
             expect(page.locator("#outline")).to_be_hidden()
             page.locator("#menu").click()
             expect(page.locator("#outline")).to_be_visible()
-            page.locator("#menu").click()
+            page.locator(".visual-index summary").click()
+            page.locator(".visual-index a").last.click()
+            expect(page.locator("#outline")).to_be_hidden()
+            expect(page.locator(".decision-path")).to_be_in_viewport()
+            check_plots("compact")
+            assert page.locator(".gate span").evaluate_all(
+                "nodes => nodes.length === 3 && nodes.every(n => n.offsetHeight < 30)"
+            ), "决策步骤编号不应折行"
+            page.locator(".decision-path").screenshot(path=folder / "mobile.png")
             page.evaluate("window.scrollTo(0,0)")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), "窄屏正文超出视口"
             # A second page avoids carrying the first report's scripts or navigation state across.
@@ -82,6 +124,8 @@ def capture_demo(folder: Path):
             mobile.wait_for_selector("body.ready")
             mobile.evaluate("document.fonts.ready")
             expect(mobile.locator(".line.limit").first).to_contain_text("尚未定论")
+            expect(mobile.locator(".trace-path .line")).to_have_count(4)
+            expect(mobile.locator(".test-path p")).to_have_count(3)
             expect(mobile.locator(".line.test")).to_contain_text("按半小时")
             assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth"), "排班示例超出视口"
             for n, name in enumerate(("工单流转记录", "人工工时对照表"), 1):
@@ -89,6 +133,11 @@ def capture_demo(folder: Path):
                 expect(mobile.locator("#viewer")).to_be_visible()
                 expect(mobile.locator("#content a").first).to_have_text(name)
                 mobile.locator("#close").click()
+            mobile.set_viewport_size({"width": 1180, "height": 870})
+            for selector, name in ((".trace-path", "trace"), (".test-path", "verification")):
+                section = mobile.locator(selector)
+                section.evaluate("el => el.scrollIntoView({block:'center'})")
+                section.screenshot(path=folder / (name + ".png"), animations="disabled")
             assert not errors, errors
         finally:
             browser.close()
@@ -133,6 +182,11 @@ class PublicDemoTests(unittest.TestCase):
         self.assertEqual(total, closed + human)
         self.assertEqual(remaining, closed - reopened)
         text = MD.read_text(encoding="utf-8")
+        for label, value in (("自动关闭 | 未重开", remaining), ("自动关闭 | 进入人工队列", reopened),
+                             ("首次转人工 | 进入人工队列", human), ("全人工", before[-1] // 60),
+                             ("首次节省", (after[0] - before[0]) // 60), ("重开处理", f"+{after[1]//60}"),
+                             ("抽检", f"+{after[2]//60}"), ("AI 辅助", after[-1] // 60)):
+            self.assertIn(f"| {label} | {value} |", text)
         for value in (closed / total, reopened / closed, (before[-1] - after[-1]) / before[-1]):
             self.assertIn(f"| {value*100:g}% |", text)
 
