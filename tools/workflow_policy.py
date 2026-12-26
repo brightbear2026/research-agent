@@ -174,6 +174,8 @@ def advance_state(
                 raise ValueError("交付约定须为对象")
             if "review_policy" in brief:
                 updated["outline_review_policy"] = independent_review.policy(brief)
+            if "evidence_policy" in brief:
+                updated["outline_evidence_policy"] = independent_review.evidence_policy(brief)
             if "analysis_plan" in brief:
                 if brief["analysis_plan"] != {}:
                     validate_plan(brief["analysis_plan"])

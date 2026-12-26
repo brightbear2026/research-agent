@@ -28,7 +28,7 @@ class EndToEndWorkflowTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "project"
             scaffold(root, force=False, allowed_parent=root.parent)
-            (root / "sources/delivery_brief.json").write_text('{"p0_questions":{"ch01":["Q1"]},"glossary_required":true,"review_policy":"always"}')
+            (root / "sources/delivery_brief.json").write_text('{"p0_questions":{"ch01":["Q1"]},"glossary_required":true,"review_policy":"always","evidence_policy":"per_claim"}')
             glossary = root / "data/glossary.md"
             glossary.write_text(glossary.read_text() +
                                 "| Market Size | 本次测算的目标市场总额 | 市场规模 | | 市场大小 | 研究卡约定 |\n")
@@ -74,7 +74,7 @@ class EndToEndWorkflowTests(unittest.TestCase):
                 "chapter_conclusion": {"claim_id": "C1", "judgment": "2025 年中国目标市场规模为 10 亿元", "supporting_evidence_ids": ["E1", "E2"], "opposing_evidence_ids": [], "conditions": "报告口径", "time_range": "2025", "confidence": "中高", "limitations": [], "decision_implication": "保持观察"},
             }
             meta["data_points"][0]["provenance"] = [{
-                "source_id": "S1", "locator": "第 3 页", "excerpt": "目标市场规模为 10 亿元。",
+                "source_id": "S1", "locator": "第 3 页", "excerpt": "2025 年目标市场规模为 10 亿元。",
                 "access_date": "2026-08-09",
             }]
             draft.with_suffix(".meta.json").write_text(
@@ -101,6 +101,12 @@ class EndToEndWorkflowTests(unittest.TestCase):
             form = prepare(root)
             form.update(mode="independent", author="甲", reviewer="乙")
             item = form["items"]["ch01/Q1"]
+            self.assertEqual(state["outline_evidence_policy"], "per_claim")
+            checks = form["support"]["ch01/Q1"]["checks"]
+            self.assertEqual(len(checks), 2)
+            for check in checks:
+                check.update(verdict="supported", basis="original", source_index=0,
+                             scope="中国目标市场全年", reason="对照表头及总计行")
             item.update(verdict="needs_research", reason="需复核样本", search_for="地区范围", stop_when="找到报告定义")
             review_file.write_text(json.dumps(form))
             self.assertEqual(qc(root, final, True, True, "快速"), 1)
@@ -109,6 +115,13 @@ class EndToEndWorkflowTests(unittest.TestCase):
             item.update(verdict="supported", basis="original", source_index=0, reason="年度报告口径吻合",
                         alternative="排除仅统计部分地区的解释", change_if="原表勘误或口径变更",
                         search_for="", stop_when="")
+            review_file.write_text(json.dumps(form))
+            checks[1].update(verdict="needs_research", reason="待核分母")
+            review_file.write_text(json.dumps(form))
+            self.assertEqual(qc(root, final, True, True, "快速"), 1)
+            card = json.loads((root / "data/quality_scorecard.json").read_text())
+            self.assertEqual(card["review"]["follow_up"][0]["question"], "ch01/Q1#2")
+            checks[1]["verdict"] = "supported"
             review_file.write_text(json.dumps(form))
             for flags in ({"strict": False}, {"strict": True, "skip_readability": True}):
                 self.assertEqual(qc(root, final, skip_links=True, depth="快速", **flags), 0)

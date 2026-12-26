@@ -24,6 +24,17 @@
 
 ## 综合阶段
 
+新课题保留 `evidence_policy` 为 `per_claim`，每条观察填写 `kind`。同一条观察只写同一来源、同一种证据性质的内容。系统将标签和原引用一起写入综合摘要，勿在 `finding` 中手填标签。旧版样例用于新课题时，先逐项判断性质并补入此字段。
+
+| kind | 报告中的标记 | 复核要求 |
+| --- | --- | --- |
+| `fact` | 事实 | 核实原始记录、适用范围与统计口径。仅有单方自述时用 `reported` |
+| `reported` | 来源自述 | 指明是谁说的。核对其表述，效果仍需独立验证。涉及机制时 `method` 填 `statement` |
+| `inference` | 研究判断 | 引用推理所依据的材料，交代假设和限制 |
+| `hypothesis` | 待验证 | 说明还需要什么证据才能验证 |
+
+后两类对每个解释的 `effects` 均填 `?`，不计入独立来源数、跨章依据或必需的过程证据。缺少观察就按下例保留未决。原句和数字的复核方法见[逐项核对](independent_review.md)。
+
 组装前由调度者汇总到 `data/analysis_review.json`。下面的编号仅指示格式，实施时换成各章证据、来源 ID 和实际结论。已有争议和解释中的反例都应保留。
 
 ```json
@@ -31,8 +42,8 @@
   "D1": {
     "preferred": null,
     "observations": [
-      {"chapter": "ch01", "evidence": "E1", "source": "S1", "finding": "首期合同的单位采购价下降。", "effects": {"H1": "+", "H2": "+"}},
-      {"chapter": "ch02", "evidence": "E2", "source": "S2", "finding": "续签时采购数量与服务范围同时变化。", "effects": {"H1": "?", "H2": "?"}}
+      {"chapter": "ch01", "evidence": "E1", "source": "S1", "kind": "fact", "finding": "首期合同的单位采购价下降。", "effects": {"H1": "+", "H2": "+"}},
+      {"chapter": "ch02", "evidence": "E2", "source": "S2", "kind": "fact", "finding": "续签时采购数量与服务范围同时变化。", "effects": {"H1": "?", "H2": "?"}}
     ],
     "comparison": "首期和续签期的数量与范围不同，价格变化无法单独归因。",
     "judgment": "暂不能据此确认折扣会在续签期延续。",
@@ -80,8 +91,8 @@
 ```json
 {
   "observations": [
-    {"chapter": "ch01", "evidence": "E1", "source": "S1", "finding": "试点期每台年费下降 12%。", "effects": {"H1": "+", "H2": "+"}, "addresses": ["Q1"], "metric": "12%", "basis": "试点每台年费同比降幅"},
-    {"chapter": "ch02", "evidence": "E2", "source": "S2", "finding": "续签时采购量与服务范围同时变化。", "effects": {"H1": "?", "H2": "?"}, "addresses": ["Q1", "Q2"]}
+    {"chapter": "ch01", "evidence": "E1", "source": "S1", "kind": "fact", "finding": "试点期每台年费下降 12%。", "effects": {"H1": "+", "H2": "+"}, "addresses": ["Q1"], "metric": "12%", "basis": "试点每台年费同比降幅"},
+    {"chapter": "ch02", "evidence": "E2", "source": "S2", "kind": "fact", "finding": "续签时采购量与服务范围同时变化。", "effects": {"H1": "?", "H2": "?"}, "addresses": ["Q1", "Q2"]}
   ],
   "checks": {
     "Q1": {"mechanism": "折扣到期可能使同一服务的报价回升。", "alternative": "采购量跌破阶梯价门槛。", "test": "固定服务与数量，分别索取有折扣和无折扣的报价。"},

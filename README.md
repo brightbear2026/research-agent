@@ -101,7 +101,7 @@ uv run python tools/export_report.py projects/my-topic deliverables/my-topic.htm
 
 ## 让各章说同一种专业语言
 
-例如，`token` 在模型计量中可以译为“词元”，在身份认证中可以译为“令牌”。同一篇报告可以同时用到两种含义。分章前让主笔按语境记录到[课题术语表](references/terminology.md)，并注明依据。
+专业读者更熟悉英文时直接保留原词。例如“输入 2,000 个 token”“每百万 token 的费用”。身份认证场景中的 `access token` 可写“访问令牌”，接口字段 `access_token` 保留原样。分章前让主笔按语境记录到[课题术语表](references/terminology.md)，并注明依据。
 
 在仓库根目录运行下列命令，把 `my-topic` 换成已创建的课题。第一条查看候选用语与调研问题，第二条检查已写好的章节。
 
@@ -116,7 +116,15 @@ uv run python tools/terminology.py --root projects/my-topic --drafts
 
 “人工工时减少 10%”与“高峰期坐席可以减少 10%”用的是同一个数字。前者可以从工时记录核对，后者还需要高峰负荷和等待时间。新版会提示这类指标变化。
 
-新建的标准和深度课题会在交付前[逐题核对原文](references/independent_review.md)，说明另一种可能的解释，以及什么证据会改变建议。单人执行会明确标注自审。快速档默认保留自动核对，旧课题无需补表。
+新建的标准和深度课题会在交付前[逐题核对原文](references/independent_review.md)，说明另一种可能的解释，以及什么证据会改变建议。单人执行会明确标注自审。快速档登记了分析问题也要复核。旧课题无需补表。
+
+例如一份模拟简报写着“合同额达到 17 亿美元，客户平均收入增长 30%”。留存原句只提到 `$1.7 billion`。工具能认出这两种金额写法一致，同时指出缺少 30% 的出处。主笔须补齐证据，或删去没有依据的增幅，在报告里交代缺口。读者还能在综合摘要里区分事实、来源自述、研究判断和待验证假设。
+
+已有课题可以先做一次只读检查。指定 `--decision D1` 时只看这一项分析，省略它则扫描所有分析观察和已有答案的必答题。
+
+```bash
+uv run python tools/independent_review.py --root projects/my-topic --scan --decision D1
+```
 
 ## 报告怎样经得起追问
 

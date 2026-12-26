@@ -247,7 +247,12 @@ def suggestions(root: Path, topics: list[str], personal: bool = False) -> str:
             if choices:
                 for label, t in choices:
                     if label == "课题" or not registered:
-                        lines.append(f"- {original}（{t.sense}）　{t.preferred}〔{label}〕")
+                        if original.casefold() == t.preferred.casefold():
+                            lines.append(f"- {t.preferred}（{t.sense}）　保留原文〔{label}〕")
+                        else:
+                            lines.append(f"- {original}（{t.sense}）　{t.preferred}〔{label}〕")
+            elif original.casefold() == preferred.casefold():
+                lines.append(f"- {preferred}　保留原文。{note}")
             else:
                 lines.append(f"- {original}　{preferred}。{note}")
     return "\n".join(lines)

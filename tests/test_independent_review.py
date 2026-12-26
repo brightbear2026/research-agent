@@ -41,6 +41,10 @@ class ReviewTests(unittest.TestCase):
         form.update(mode="independent", author="writer", reviewer="reviewer")
         form["items"]["ch01/Q1"].update(verdict="supported", basis="original", source_index=0,
             reason="两表统计范围一致", alternative="排查渠道重复统计", change_if="供应商追溯调整收入")
+        for item in form.get("support", {}).values():
+            for check in item["checks"]:
+                check.update(source_index=0, basis="original", scope="目标市场同期销售金额",
+                             reason="与规模表本期列一致", verdict="supported" if self.q["status"] == "answered" else "limited")
         return form
 
     def test_new_project_defaults_and_legacy_compatibility(self):

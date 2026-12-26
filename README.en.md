@@ -4,7 +4,7 @@
 
 [中文](README.md) · [Latest release](https://github.com/brightbear2026/research-agent/releases/latest) · [Read the sample](examples/helpdesk/report/research_report.md) · [Download the interactive report](examples/helpdesk/report/research_report.html?raw=true) · [CI](https://github.com/brightbear2026/research-agent/actions/workflows/ci.yml)
 
-New standard and deep projects include a [source review](references/independent_review.md) before delivery. Reviewers check priority answers against the original material, record alternative explanations and specify what would change the decision. Solo authors disclose self-review. Automated checks flag some changes to meaning during editing.
+New standard and deep projects include a [source review](references/independent_review.md) before delivery. Reviewers check priority answers against the original material, record alternative explanations and specify what would change the decision. The review form lists each figure and clause separately. Use `uv run python tools/independent_review.py --root projects/my-topic --scan` to see which figures and dates are missing from cited excerpts. A matching number still needs a scope and source check. Analysis passages distinguish facts, attributed statements, interpretations and untested hypotheses. Solo authors disclose self-review. Automated checks flag some changes to meaning during editing.
 
 Open this repository in Claude Code, Codex or Hermes. Your agent finds sources, compares explanations and writes the report. The Python tools assemble chapters, check citations and generate Markdown, interactive HTML and an evidence matrix. The default report language is Chinese.
 
@@ -59,7 +59,7 @@ uv run python tools/export_report.py projects/my-topic deliverables/my-topic.htm
 
 Research starts independently by default. Local report indexing and topic tracking are opt-in. Git ignores research projects, exported reports and local watches. Review sensitive data before sharing or passing it to external services.
 
-For Chinese reports, use the [project glossary](references/terminology.md) to agree on terms by meaning. Run `uv run python tools/terminology.py --root projects/my-topic` for a read-only check. Add `--drafts` to review chapters before assembly.
+Chinese reports keep familiar English terms such as `token` for model usage and billing. For Chinese reports, use the [project glossary](references/terminology.md) to agree on terms by meaning. Run `uv run python tools/terminology.py --root projects/my-topic` for a read-only check. Add `--drafts` to review chapters before assembly.
 
 Before drafting, try `uv run python tools/terminology.py --root projects/my-topic --suggest "AI 智能体" --suggest 安全运营`. Five domains offer 37 suggestions. Only `--personal` with `--suggest` reads a local `glossary.local.md`. The project glossary takes precedence. Editorial hints are advisory and never rewrite reports.
 

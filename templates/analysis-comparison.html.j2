@@ -49,7 +49,7 @@ details p{font-size:15px}.facts{font-variant-numeric:tabular-nums}a{text-underli
 <article><h2><b class="idx">{{ '04' if notes else '03' }}</b>这次对照能说明什么</h2>
 <p>{{ corpus.topic }}</p>
 <p>固定题目、资料截止日、章节来源、证据记录和引用映射。A 为原报告。B 从存档中选取材料重写专题分析。C 保留 B 的观察和评价，调整纳入复核的材料范围。观察条数变动 {{ delta.record_increase_pct }}%。</p>
-<p>{{ delta.interpretation }}{% if not B.usage or not C.usage %}用量数据不完整，未测算 Token 或费用变化。{% endif %}</p>
+<p>{{ delta.interpretation }}{% if not B.usage or not C.usage %}用量数据不完整，未测算 token 或费用变化。{% endif %}</p>
 <p class="minor">B 与 C 通过严格质检，分别保留 {{ B.warnings }} 项与 {{ C.warnings }} 项提示。自动检查覆盖记录、引用和文件一致性，仍需复核证据含义与研究判断。</p>
 </article>
 <footer><span>研究复核记录　 /　 v2.5</span><span>资料快照　 {{ corpus.digest[:16] }}</span></footer>

@@ -148,6 +148,8 @@ def render_inline_tags(html: str) -> str:
     html = re.sub(r"【观点·([^】]*)】", repl_view, html)
     html = re.sub(r"【机构观点·([^】]*)】", repl_org, html)
     html = re.sub(r"【机构观点】", '<span class="tag tag-org">机构观点</span>', html)
+    html = html.replace("【来源自述】", '<span class="tag tag-org">来源自述</span>')
+    html = html.replace("【待验证】", '<span class="tag tag-guess">待验证</span>')
     html = html.replace("【事实】", TAG_MAP["【事实】"])
     html = html.replace("【争议】", TAG_MAP["【争议】"])
     html = html.replace("【研究判断】", TAG_MAP["【研究判断】"])

@@ -9,8 +9,11 @@ import json
 from pathlib import Path
 
 if __package__:
+    from . import analysis_review, claim_support
     from .source_identity import canonical_url_key
 else:
+    import analysis_review
+    import claim_support
     from source_identity import canonical_url_key
 
 
@@ -34,11 +37,19 @@ def policy(brief):
     return mode
 
 
+def evidence_policy(brief):
+    if "evidence_policy" not in brief:
+        return None
+    if brief["evidence_policy"] != "per_claim" or policy(brief) == "legacy":
+        raise ValueError("evidence_policy 应为 per_claim，须同时登记 review_policy")
+    return "per_claim"
+
+
 def _text(value):
     return isinstance(value, str) and value.strip() not in {"", "-", "待填", "待核", "TODO"}
 
 
-def packet(root):
+def packet(root, *, require_questions=True):
     digest = hashlib.sha256()
     data = {}
     for name in INPUTS:
@@ -77,9 +88,28 @@ def packet(root):
                 "question": q["question"], "answer": q.get("answer"), "status": q["status"],
                 "gap": q.get("gap_reason"), "impact": q.get("decision_impact"), "sources": pins,
             }
-    if not questions:
+    if require_questions and not questions:
         raise ValueError("未登记 P0 必答题")
     return digest.hexdigest(), questions
+
+
+def scan(root, brief, *, questions=None, decision=None):
+    """Read only the current topic. A decision-only scan also works on old archives."""
+    if decision:
+        questions = {}
+    elif questions is None:
+        _, questions = packet(root, require_questions=False)
+    chapters = json.loads(local(root, "data/chapter_meta.json").read_text(encoding="utf-8-sig"))
+    with local(root, "data/citations.csv").open(encoding="utf-8-sig", newline="") as f:
+        citations = list(csv.DictReader(f))
+    local(root, analysis_review.REVIEW_PATH)
+    local(root, ".research-workflow.json")
+    entries = analysis_review.load(root, brief, chapters, citations)
+    if decision:
+        if decision not in entries:
+            raise ValueError(f"未登记的分析问题 {decision}")
+        entries = {decision: entries[decision]}
+    return claim_support.contexts(questions, entries, chapters)
 
 
 def prepare(root):
@@ -91,6 +121,9 @@ def prepare(root):
             "context": question, "verdict": "", "source_index": None, "basis": "",
             "reason": "", "alternative": "", "change_if": "", "search_for": "", "stop_when": "",
         }
+    brief = json.loads(local(root, "sources/delivery_brief.json").read_text(encoding="utf-8"))
+    if evidence_policy(brief):
+        result["support"] = claim_support.template(scan(root, brief, questions=questions))
     with local(root, FILE).open("x", encoding="utf-8") as out:
         json.dump(result, out, ensure_ascii=False, indent=2)
         out.write("\n")
@@ -105,8 +138,13 @@ def evaluate(root, brief, state, depth):
         rule = policy(brief)
         if state.get("outline_review_policy", rule) != rule:
             raise ValueError("评审要求与大纲阶段不一致")
+        evidence = evidence_policy(brief)
+        if state.get("outline_evidence_policy", evidence) != evidence:
+            raise ValueError("分项核验要求与大纲阶段不一致")
         path = local(root, FILE)
         required = rule == "always" or (rule == "standard" and depth != "快速")
+        if evidence and brief.get("analysis_plan"):
+            required = True
         if not path.exists() and not required:
             return result
         result["mode"] = "pending"
@@ -128,6 +166,8 @@ def evaluate(root, brief, state, depth):
             result["mode"] = mode
             if mode == "self":
                 result["warnings"].append("本稿由作者自审，未经独立评审")
+        if evidence:
+            claim_support.validate(scan(root, brief, questions=questions), form.get("support"), result, _text)
         result["questions"] = len(questions)
         for key, q in questions.items():
             item = items[key]
@@ -168,13 +208,31 @@ def evaluate(root, brief, state, depth):
 def main():
     p = argparse.ArgumentParser(description="为本课题的 P0 问题准备复核表，或核验已填记录")
     p.add_argument("--root", required=True, type=Path)
-    p.add_argument("--prepare", action="store_true", help="生成待填表，不覆盖已有评审")
+    action = p.add_mutually_exclusive_group()
+    action.add_argument("--scan", action="store_true", help="只读检查摘录能否覆盖各项数字，语义须另核原文")
+    p.add_argument("--decision", help="仅扫描指定分析问题，如 D1")
+    action.add_argument("--prepare", action="store_true", help="生成待填表，不覆盖已有评审")
     args = p.parse_args()
     root = args.root.resolve()
     try:
+        if args.decision and not args.scan:
+            p.error("--decision 须与 --scan 一起使用")
+        if args.scan:
+            brief = json.loads(local(root, "sources/delivery_brief.json").read_text(encoding="utf-8"))
+            records = scan(root, brief, decision=args.decision)
+            summary = {"missing_numbers": [], "missing_dates": [], "records": records}
+            for key, ctx in records.items():
+                for unit in ctx["units"]:
+                    if unit.get("matches") == []:
+                        summary["missing_" + unit["category"] + "s"].append(
+                            {"key": key, "clause": unit["clause"], "figure": unit["figure"]})
+            print(json.dumps(summary, ensure_ascii=False, indent=2))
+            return 0
         if args.prepare:
             form = prepare(root)
-            print(f"已创建 {FILE}，{len(form['items'])} 题待复核。填写方法见 references/independent_review.md")
+            count = sum(len(row["checks"]) for row in form.get("support", {}).values())
+            extra = f"，{count} 项分句及数字" if count else ""
+            print(f"已创建 {FILE}，{len(form['items'])} 题{extra}待复核。填写方法见 references/independent_review.md")
             return 0
         brief = json.loads(local(root, "sources/delivery_brief.json").read_text(encoding="utf-8"))
         state = local(root, ".research-workflow.json")

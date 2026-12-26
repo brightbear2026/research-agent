@@ -69,7 +69,7 @@ uv run python tools/check_env.py
 
 选词可在分章前加 `--suggest 安全运营` 代替 `--drafts`，按 `references/terminology.md` 选择合适的领域。仅当用户明确要求时加 `--personal`。
 
-新课题保留 `review_policy`，标准和深度档在编辑后按 `references/independent_review.md` 复核必答题，交付时注明独立评审或自审。
+专业读者更熟悉英文时保留原词，模型用量和计费写 `token`。新课题保留 `review_policy` 和 `evidence_policy`，观察填写 `kind`。标准、深度档和登记分析问题的快速档逐项核对 `support`，在编辑后按 `references/independent_review.md` 复核必答题，交付时注明独立评审或自审。
 
 ## 4. 交付前
 

@@ -25,7 +25,7 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 产出（写入 `sources/stage1_kickoff.md`）：
 1. 课题定义与边界（研究对象、不研究什么、时间/地域/分析层级范围）。
 2. **概念分解与辨析（关键，不可跳）**：若课题标题含多个概念（如「A 与 B」），必须把每个概念作为**对等概念**独立定义，并辨析它们的关系（包含/交叉/因果/层级）+ 一张概念关系图。**这些定义须作为 Ch1「§概念定义与辨析」节写进报告正文**（不只停在过程文档）——这是最常被漏掉的环节。
-3. **术语表 `data/glossary.md`**：按照 `references/terminology.md` 填写脚手架创建的六列表格。先辨别原词在本行业的含义和相邻概念，再核实中文用例。分章前由主笔统一正文用语和简称，保留交付约定中的 `glossary_required`。
+3. **术语表 `data/glossary.md`**：按照 `references/terminology.md` 填写脚手架创建的六列表格。先辨别原词在本行业的含义和相邻概念，再核实行业用例。英文更易懂时原词可直接作正文用语，模型计费用 token。分章前由主笔统一正文用语和简称，保留交付约定中的 `glossary_required`。
 
    分章前按题目选用 `uv run python tools/terminology.py --root <项目名> --suggest 安全运营`。领域可换为企业销售、"AI 智能体"、半导体与算力或财务与经营，跨领域可重复指定 `--suggest`。只采纳经原文和当前中文用法核实的义项。除非用户明确要求使用个人候选，不加 `--personal`。
 4. **≥15 个研究问题**，按类划分（定义/历史/现状/数据/技术/企业/人物观点/竞争/应用/风险/趋势/战略）。
@@ -71,7 +71,7 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 
 ## 阶段五 · 确定性组装 + 总编辑
 0. **综合前补研轮**：读 `evidence/research_gaps.md`、各章 `gaps` 与 `data/quality_scorecard.json`（若已有），只挑可能改变章节结论或总论点的缺口补研；补到的证据回写章节草稿与 `.meta.json`，补不到的写进该章"证据边界"。不做与结论无关的扩展检索。
-对已登记的分析问题，按 `references/analysis_review.md` 汇总 `data/analysis_review.json`，在综合摘要逐题放置 `<!-- analysis:D1 -->`。有子问题时用 `addresses` 绑定观察，逐项写 `checks`。把首要决策放在摘要开头。证据不足就说明未决原因，禁止按来源票数选答案。
+保留 `evidence_policy`。分析观察填写 `kind`，区分事实、来源自述、研究判断与待验证假设。对已登记的分析问题，按 `references/analysis_review.md` 汇总 `data/analysis_review.json`，在综合摘要逐题放置 `<!-- analysis:D1 -->`。有子问题时用 `addresses` 绑定观察，逐项写 `checks`。把首要决策放在摘要开头。证据不足就说明未决原因，禁止按来源票数选答案。
 先按 `references/report_delivery.md` 完成并核证 `report/_synthesis.md`：按必答问题逐题写判断、为什么、证据边界（含改变判断的信号），`merge.py` 会校验结构。
 
 运行 `uv run python tools/terminology.py --root <项目名> --drafts`。先处理明确冲突，再核对待审译法和图中文字。需要改动结论时同步核查原文和章节元数据。
@@ -84,7 +84,7 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 6. 运行：
    `uv run python tools/qc.py --root <项目名> --report <项目名>/report/research_report.md --citation-baseline <项目名>/report/_assembled_report.md --claim-ledger <项目名>/data/claim_ledger.json --skip-links --depth <档位>`
    修复残留源标签、生产过程文字、超长句段、重复结构和引用问题。
-7. 诊断检查通过后，按 `references/independent_review.md` 处理评审。新建标准、深度课题运行 `uv run python tools/independent_review.py --root <项目名> --prepare`。有独立复核条件并获授权时由 `research-reviewer` 审阅，单人执行时如实标记 self。填写后去掉 `--prepare` 核验。有异议先按题号定向补研，更新证据或披露缺口后重新组装和复核。交付时报告评审方式。
+7. 诊断检查通过后，按 `references/independent_review.md` 处理评审。新建标准、深度课题及有分析计划的快速课题先用 `--scan` 查摘录缺口。复核表中的 `support` 要逐项填写原文位置、统计口径和依据。生成表时运行 `uv run python tools/independent_review.py --root <项目名> --prepare`。有独立复核条件并获授权时由 `research-reviewer` 审阅，单人执行时如实标记 self。填写后去掉 `--prepare` 核验。有异议先按题号定向补研，更新证据或披露缺口后重新组装和复核。交付时报告评审方式。
 
 → 完成后调用状态机 `advance`。
 

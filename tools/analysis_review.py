@@ -18,6 +18,7 @@ if __package__:
 else:
     from source_identity import canonical_url_key, independent_source_groups
 
+KINDS = {"fact": "【事实】", "reported": "【来源自述】", "inference": "【研究判断】", "hypothesis": "【待验证】"}
 REVIEW_PATH = "data/analysis_review.json"
 MARKER = re.compile(r"(?m)^[ \t]*<!--\s*analysis:(D[1-9]\d*)\s*-->[ \t]*$")
 EFFECTS = {"+": "支持", "-": "不符", "?": "无法区分"}
@@ -123,7 +124,7 @@ def _checks(did: str, problem: dict, row: dict, facts: list, multiple: bool) -> 
         fields = {k: _plain(check, k, context) for k in ("mechanism", "alternative", "test")}
         if len({_norm(v).rstrip("。！？.!?") for v in fields.values()}) != 3:
             raise ValueError(f"{context} 可能机制、替代解释与验证方法不得重复")
-        linked = [fact for fact in facts if qid in fact["addresses"]]
+        linked = [fact for fact in facts if qid in fact["addresses"] and _observed(fact)]
         if not linked:
             if row["preferred"] is not None:
                 raise ValueError(f"{context} 缺少观察，整体判断须保留未决")
@@ -156,6 +157,12 @@ def _explanation(did: str, problem: dict, row: dict, facts: list[dict]) -> dict:
         if stage not in STAGES or method not in METHODS:
             raise ValueError(f"{did} 请核实观察所属环节和取证方式")
         fact.update(stage=stage, method=method)
+        if not _observed(fact):
+            continue
+        if fact.get("kind") == "reported" and method != "statement":
+            raise ValueError(f"{did} 来源自述须使用 statement")
+        if fact.get("kind") == "fact" and method == "statement":
+            raise ValueError(f"{did} 单方自述不能标记为事实")
         recorded.add(stage)
         if (preferred and stage == "process" and method in ("trace", "comparison")
                 and fact["tier"] in ("A", "B") and fact["citation_tier"] in ("A", "B")
@@ -171,7 +178,15 @@ def _explanation(did: str, problem: dict, row: dict, facts: list[dict]) -> dict:
     return {"focus": mode, "verification": verification}
 
 
-def evaluate(plan: dict, results: dict, chapters: list, citations: list) -> dict:
+def _observed(fact):
+    return fact.get("kind") not in ("inference", "hypothesis")
+
+
+def _finding(fact):
+    return KINDS.get(fact.get("kind"), "") + fact["finding"]
+
+
+def evaluate(plan: dict, results: dict, chapters: list, citations: list, *, require_kind=False) -> dict:
     """Validate an author's comparison. Only a located source can distinguish hypotheses."""
     validate_plan(plan)
     if not isinstance(results, dict) or set(results) != set(plan):
@@ -231,13 +246,21 @@ def evaluate(plan: dict, results: dict, chapters: list, citations: list) -> dict
             if (not isinstance(effects, dict) or set(effects) != set(options)
                     or any(v not in ("+", "-", "?") for v in effects.values())):
                 raise ValueError(f"{context} 须对每个假设分别标注 +、- 或 ?")
+            if require_kind or "kind" in obs:
+                kind = _plain(obs, "kind", context)
+                if kind not in KINDS or any(tag in fact["finding"] for tag in KINDS.values()):
+                    raise ValueError(f"{context} 请用 kind 选择 fact、reported、inference、hypothesis，不要手填标签")
+                fact["kind"] = kind
+                if not _observed(fact) and set(effects.values()) != {"?"}:
+                    raise ValueError(f"{context} 判断或待验证假设不能充当支持或反驳的证据")
             if "+" in effects.values() and "-" in effects.values():
                 distinguishing.append(fact["citation"])
                 if (preferred and effects[preferred] == "+" and fact["tier"] in ("A", "B")
                         and fact["citation_tier"] in ("A", "B")):
                     unresolved.difference_update(k for k, v in effects.items() if v == "-")
             facts.append(fact)
-            sources.append(source)
+            if _observed(fact):
+                sources.append(source)
         fields.update(_explanation(did, problem, row, facts))
         groups = len(independent_source_groups(sources))
         if parts:
@@ -245,7 +268,7 @@ def evaluate(plan: dict, results: dict, chapters: list, citations: list) -> dict
             if "scope_limit" in row:
                 fields["scope_limit"] = _plain(row, "scope_limit", did)
         if preferred:
-            if len(chapters) > 1 and len({f["chapter"] for f in facts}) < 2:
+            if len(chapters) > 1 and len({f["chapter"] for f in facts if _observed(f)}) < 2:
                 raise ValueError(f"{did} 跨章判断只使用了一章的材料")
             if groups < 2:
                 raise ValueError(f"{did} 合并转载与同源材料后不足两个独立来源，请保留未决")
@@ -265,7 +288,7 @@ def _render_checks(entry: dict) -> str:
     if metrics:
         lines.extend(["| 观察值 | 统计口径 | 证据与限制 |", "|---|---|---|"])
         for f in metrics:
-            lines.append(f"| {f['metric']} | {f['basis']} | {f['finding']}[{f['citation']}] |")
+            lines.append(f"| {f['metric']} | {f['basis']} | {_finding(f)}[{f['citation']}] |")
         lines.append("")
     lines.extend([f"**综合分析** {entry['comparison']}", ""])
     if entry.get("scope_limit"):
@@ -286,7 +309,7 @@ def _subquestions(lines: list[str], entry: dict) -> str:
         lines.extend(["", f"**{number:02d}　{check['question']}**{refs}", ""])
         for f in linked:
             if "focus" not in entry and "metric" not in f and f["addresses"][0] == check["id"]:
-                lines.extend([f"{f['finding']}[{f['citation']}]", ""])
+                lines.extend([f"{_finding(f)}[{f['citation']}]", ""])
         if "gap" in check:
             lines.extend([f"**证据缺口** {check['gap']}", ""])
         lines.extend([f"**可能机制** {check['mechanism']}", "",
@@ -307,7 +330,7 @@ def _render_explanation(entry: dict) -> str:
             method = METHODS[f["method"]]
             if "basis" in f:
                 method += "，" + f["basis"]
-            lines.extend([f"**{title}** {f['finding']}[{f['citation']}]（{method}）", ""])
+            lines.extend([f"**{title}** {_finding(f)}[{f['citation']}]（{method}）", ""])
     lines.extend([entry["comparison"], ""])
     if entry.get("scope_limit"):
         lines.extend([f"**资料范围** {entry['scope_limit']}", ""])
@@ -327,14 +350,15 @@ def render(entry: dict) -> str:
         return _render_explanation(entry)
     if "checks" in entry:
         return _render_checks(entry)
-    lines = [f"**{entry['question']}**", "", entry["judgment"], ""]
+    heading = "**研究判断** " if any("kind" in f for f in entry["facts"]) else ""
+    lines = [f"**{entry['question']}**", "", heading + entry["judgment"], ""]
     lines.extend(["| 可能的解释 | 可以观察到的结果 |", "|---|---|"])
     for option in entry["hypotheses"].values():
         lines.append(f"| {option['claim']} | {option['prediction']} |")
     lines.append("")
     if entry["facts"]:
         for fact in entry["facts"]:
-            lines.extend([f"{fact['finding']}[{fact['citation']}]", ""])
+            lines.extend([f"{_finding(fact)}[{fact['citation']}]", ""])
     lines.extend([entry["comparison"], ""])
     if entry["preferred"] is None:
         lines.extend([entry["gap"], ""])
@@ -391,7 +415,8 @@ def load(root: Path, brief: dict, chapters: list, citations: list,
     validate_plan(plan)
     if not path.is_file():
         raise ValueError(f"缺少 {REVIEW_PATH}，请按已登记问题综合证据")
-    return evaluate(plan, json.loads(path.read_text(encoding="utf-8")), chapters, citations)
+    return evaluate(plan, json.loads(path.read_text(encoding="utf-8")), chapters, citations,
+                    require_kind=brief.get("evidence_policy") == "per_claim")
 
 
 def digest(entries: dict) -> str:
