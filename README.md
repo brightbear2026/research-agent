@@ -59,6 +59,13 @@
 
 [在线读案例](examples/source-check/report/research_report.md) · [核对五份模拟原文](examples/source-check/records) · [给自己的研究设置决策门槛](references/source_comparison.md)
 
+<details>
+<summary>查看五份记录的对照表和门槛模拟</summary>
+
+[![维修试点的 90% 门槛。五份记录中，一份同源、两份范围不同，剩下的 86% 和 92% 得出相反判断](docs/images/threshold.png)](examples/source-check/report/research_report.html?raw=true)
+
+</details>
+
 ## 快速开始
 
 **只想试读？** 在 [HTML 样稿页](examples/helpdesk/report/research_report.html)点击 **Download raw file**，保存后用浏览器打开。试读无需安装依赖、登录模型或配置 API Key。GitHub 网页可能直接显示源码。
