@@ -116,6 +116,8 @@ def format_reading(body: str, nav: list[dict]) -> str:
         "尚未证实": "limit", "证据边界": "limit", "改判条件": "action", "综合分析": "analysis",
         "可能机制": "reason", "另一种解释": "reason", "如何验证": "test", "证据缺口": "limit",
         "为什么": "reason", "证据在哪一章": "locator",
+        "对决定的影响": "limit", "研究推断": "reason", "其他机构的做法": "locator",
+        "人数测算": "analysis", "其他选择": "action",
         "决策门槛": "threshold", "核对结果": "answer", "敏感区间": "analysis",
         "同源材料": "locator", "证据分歧": "limit", "关键证据": "reason", "如何看待反证": "reason",
         "运行机制": "question", "根因分析": "question", "当前判断": "judgment", "尚未定论": "limit",

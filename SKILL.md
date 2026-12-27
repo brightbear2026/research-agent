@@ -1,7 +1,7 @@
 ---
 name: deep-research
 description: "Use when user requests systematic deep research on a topic. Six-phase pipeline (kickoff → survey → outline → chapter research → assembly and editing → delivery) producing Markdown+HTML dual-format reports with evidence matrices. Enforces no-fabrication red lines, source tiering, claim-ledger audits, workflow modes, and real screenshots. Hermes entry point for research-agent."
-version: 3.11.0
+version: 3.12.0
 author: Hermes Agent (ported from brightbear2026/research-agent)
 license: MIT
 platforms: [linux, macos, windows]
@@ -16,7 +16,7 @@ metadata:
 > **Platform note**: This `SKILL.md` is a Hermes-platform port of the research-agent project.
 > Claude Code uses `.claude/commands/deep-research.md`. Codex uses `.codex/skills/deep-research-work/SKILL.md` or `.agents/skills/deep-research/SKILL.md`.
 > This file adapts the workflow for Hermes-specific tooling (`delegate_task`, `hermes chat -t file`, `clarify`).
-> For shared workflow rules, follow `CLAUDE.md`, `.claude/commands/deep-research.md` and `references/report_delivery.md`. See [release notes](CHANGELOG.md) for changes in 3.11.0.
+> For shared workflow rules, follow `CLAUDE.md`, `.claude/commands/deep-research.md` and `references/report_delivery.md`. See [release notes](CHANGELOG.md) for changes in 3.12.0.
 
 Six-phase deep research pipeline that produces Markdown + HTML dual-format reports with evidence matrices, claim-ledger audits, and workflow state machine. Domain: tech/industry. Enforces strict no-fabrication red lines, source tiering (A/B/C/D), cross-verification, claim-ledger drift detection, and real Playwright screenshots.
 
@@ -158,6 +158,8 @@ Keep `cross_source_review` enabled for new projects. Look for evidence against e
 → Call `advance`.
 
 ## Phase 5: Deterministic Assembly + Editor
+
+Keep `discovery_review` enabled for new projects. Before assembly run `uv run python tools/discovery.py --root <project> --drafts`. Read `references/discovery.md`. Follow up on P0 gaps even if a separate list ranked them lower. Check conflicting figures and staffing assumptions. Change source type and log the actual search route. If access is limited, state the constraint. Use `decision_response` to compare actions and specify what would change the choice. Keep inferences, peer practice, and hypothetical estimates separate from verified facts.
 
 Read `references/report_delivery.md` and complete the cross-chapter synthesis before freezing claims. For registered analysis questions, prepare `data/analysis_review.json` and insert the corresponding marker on its own line in the synthesis. Retain unresolved alternatives when evidence cannot distinguish them. For registered subquestions, bind observations through `addresses` and record the mechanism, alternative and test in `checks`. Lead with the primary decision and retain its evidence boundaries. Keep the entire generated analysis in order.
 

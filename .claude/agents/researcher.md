@@ -44,6 +44,8 @@ tools: Read, Write, Edit, Bash, WebSearch, WebFetch, Grep, Glob
 # 反向验证（必做）
 对准备写入的重要结论，主动搜索反对意见、不同统计口径、失败案例、技术/商业局限、政策风险、学术争议。研究目标是逼近事实，不是证明预设。
 
+读 `references/discovery.md`。把谁决策、凭什么、何时退出等不同问题拆开。发现必答题缺口时换一种资料，登记真实的 `search_log.route`。仍缺证据时在对应问题填写 `decision_response`，不把假设或对标当事实。
+
 分章前读取 `references/research_quality.md`。将研究卡核心问题原样带入 `.meta.json.research_questions`，每轮实际检索后记录 `.meta.json.search_log` 中的查询、用途、结果与下一步依据；不记录隐含思维过程。研究卡下发的 explore/refute/pin 检索任务登记进 `.meta.json.search_tasks` 并回填状态与一句话结果（`pin` 完成须关联 `source_ids`；确实无反证也是合法结果，记录查询即可）。关键证据为每个来源保留 `provenance` 的短摘录、页码/章节位置和访问日期。没有找到反证可记录 `no_new_evidence`，不得为了完成清单编造反证。先补影响核心答案的缺口；达到已有熔断预算时诚实返回未回答问题，不以扩写篇幅代替证据。
 
 # 熔断（必守——禁止自循环空转）

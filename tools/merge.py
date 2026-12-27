@@ -30,11 +30,12 @@ from pathlib import Path
 import yaml
 
 try:
-    from tools import analysis_review, report_visuals, terminology
+    from tools import analysis_review, discovery, report_visuals, terminology
     from tools.claim_ledger import build_ledger, write_ledger
     from tools.source_identity import canonical_url_key
 except ModuleNotFoundError:  # 兼容直接执行 python tools/merge.py
     import analysis_review
+    import discovery
     import report_visuals
     import terminology
     from claim_ledger import build_ledger, write_ledger
@@ -301,6 +302,14 @@ def main() -> int:
         if brief.get("analysis_plan") and missing_meta:
             raise ValueError(f"跨章分析缺少章节元数据：{missing_meta}")
         entries = analysis_review.load(root, brief, chapter_meta, list(num_to_row.values()))
+        if discovery.policy(brief):
+            discovery_report = discovery.inspect(chapter_meta, list(num_to_row.values()), brief.get("p0_questions"))
+            if discovery_report["follow_up"]:
+                raise ValueError(" / ".join(f"{t['question']} {t['reason']}" for t in discovery_report["follow_up"]))
+            by_draft = {ch["_draft_file"]: ch for ch in chapter_meta}
+            for i, (name, _) in enumerate(chapter_texts):
+                if name in by_draft:
+                    body_chunks[i] = discovery.insert(body_chunks[i], by_draft[name], discovery_report["blocks"])
     except (OSError, ValueError) as exc:
         sys.exit(f"✗ 分析验收失败：{exc}")
     if (entries or ((args.require_synthesis or brief_path.is_file()) and len(drafts) > 1)) and not synthesis_file.is_file():

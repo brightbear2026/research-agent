@@ -62,7 +62,7 @@ def check_threshold(browser, folder):
     page.keyboard.press("ArrowRight")
     expect(lab).to_contain_text("全部读数都未达到门槛")
     expect(rule).to_contain_text("90%")
-    expect(page.locator(".line.judgment")).to_contain_text("暂缓扩围")
+    expect(page.locator(".line.judgment")).to_contain_text("先不把自动派单推广到其他产线")
     lab.locator("button").click()
     expect(slider).to_have_value("90")
     expect(lab).to_contain_text("相反判断")

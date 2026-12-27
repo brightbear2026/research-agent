@@ -89,6 +89,12 @@ def contexts(questions, entries, chapters):
     for key, question in questions.items():
         if question["status"] != "unanswered":
             result[key] = _context(question.get("answer") or "", question["status"], question["sources"])
+        for name, kind in (("inference", "inference"), ("benchmark", "reported")):
+            row = question.get("decision_response", {}).get(name)
+            if row is not None:
+                pins = [s for s in question["sources"] if s["evidence_id"] == row["evidence_id"]
+                        and s["source_id"] == row["source_id"]]
+                result[f"{key}/{name}"] = _context(row["text"], kind, pins)
     points = {(ch["chapter_id"], p["evidence_id"]): p for ch in chapters for p in ch["data_points"]}
     for did, entry in entries.items():
         for i, fact in enumerate(entry["facts"], 1):

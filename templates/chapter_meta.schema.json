@@ -186,7 +186,40 @@
         "priority": {"enum": ["P0", "P1", "P2", "高", null]},
         "answer": {"type": "string"},
         "decision_impact": {"type": "string"},
-        "gap_reason": {"type": "string"}
+        "gap_reason": {"type": "string"},
+        "decision_response": {"$ref": "#/$defs/decisionResponse"}
+      }
+    },
+    "sourcedPoint": {
+      "type": "object", "additionalProperties": false,
+      "required": ["text", "evidence_id", "source_id"],
+      "properties": {
+        "text": {"type": "string", "minLength": 1},
+        "evidence_id": {"type": "string", "minLength": 1},
+        "source_id": {"type": "string", "minLength": 1}
+      }
+    },
+    "decisionResponse": {
+      "type": "object", "additionalProperties": false,
+      "required": ["proposal", "alternative", "verify", "change_if"],
+      "properties": {
+        "proposal": {"type": "string", "minLength": 1},
+        "alternative": {"type": "string", "minLength": 1},
+        "verify": {"type": "string", "minLength": 1},
+        "change_if": {"type": "string", "minLength": 1},
+        "access_limit": {"type": "string", "minLength": 1},
+        "inference": {"$ref": "#/$defs/sourcedPoint"},
+        "benchmark": {"$ref": "#/$defs/sourcedPoint"},
+        "capacity": {
+          "type": "object", "additionalProperties": false,
+          "required": ["target", "per_person", "available", "unit"],
+          "properties": {
+            "target": {"type": "integer", "minimum": 1},
+            "per_person": {"type": "integer", "minimum": 1},
+            "available": {"type": "integer", "minimum": 0},
+            "unit": {"type": "string", "minLength": 1}
+          }
+        }
       }
     },
     "searchEntry": {
@@ -196,6 +229,7 @@
         "question_id": {"type": "string", "minLength": 1},
         "query": {"type": "string", "minLength": 1},
         "intent": {"enum": ["support", "counter", "background"]},
+        "route": {"enum": ["direct", "indirect", "peer", "field"]},
         "outcome": {"enum": ["new_evidence", "no_new_evidence", "blocked"]},
         "source_ids": {"type": "array", "items": {"type": "string"}, "uniqueItems": true},
         "reason": {"type": "string", "minLength": 1}

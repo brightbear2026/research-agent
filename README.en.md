@@ -57,6 +57,14 @@ Open the [offline HTML](examples/source-check/report/research_report.html?raw=tr
 
 </details>
 
+## Can six engineers cover 35 sites next month?
+
+Last month the team visited 24 sites. The log omits travel time and spare hours. At four, five or six sites per engineer, the team would need nine, seven or six people respectively. [The simulated report](examples/field-service/report/research_report.md) separates those assumptions from the observed workload and explains how to check them.
+
+[Offline HTML with chart](examples/field-service/report/research_report.html?raw=true) · [Handling incomplete evidence](references/discovery.md)
+
+Try `uv run python tools/discovery.py --root examples/field-service` for an offline, read-only check. For chapter drafts, add `--drafts`. The research agent follows up using its own available sources.
+
 ## Run a research project
 
 You need Git, [uv](https://docs.astral.sh/uv/), Python 3.13+ and an agent with web search, file access and command execution. Your agent supplies the model and search services. Their usage limits and charges apply.

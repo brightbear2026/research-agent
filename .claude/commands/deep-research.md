@@ -72,7 +72,7 @@ argument-hint: <研究课题> [depth=快速|标准|深度] [mode=regular|plan|ex
 → 完成后调用状态机 `advance`。
 
 ## 阶段五 · 确定性组装 + 总编辑
-0. **综合前补研轮**：读 `evidence/research_gaps.md`、各章 `gaps` 与 `data/quality_scorecard.json`（若已有），只挑可能改变章节结论或总论点的缺口补研；补到的证据回写章节草稿与 `.meta.json`，补不到的写进该章"证据边界"。不做与结论无关的扩展检索。
+0. **综合前补研轮**　保留 `discovery_review`，先运行 `uv run python tools/discovery.py --root <项目名> --drafts`。按 `references/discovery.md` 逐条处理 `follow_up`，必答题优先于旧缺口等级。核实 `signals` 的差异和约束，按现有预算更换来源补研，再运行一次。只有原始事实能解除缺口。无法继续时记录限制，按原状态给出有条件的行动。读 `evidence/research_gaps.md`、各章 `gaps` 与 `data/quality_scorecard.json`（若已有），只挑可能改变章节结论或总论点的缺口补研；补到的证据回写章节草稿与 `.meta.json`，补不到的 P0 题要写入 `decision_response` 并保留证据边界。不做与结论无关的扩展检索。
 保留 `evidence_policy`、`semantic_review` 和 `cross_source_review`。同时查找反对所选解释的原文，保留该解释时用 `counterevidence` 说明理由。有门槛的题逐条填写 `measure` 或 `context_only`。可比记录跨越门槛或独立事实不足时保留未决。分析观察填写 `kind`，区分事实、来源自述、研究判断与待验证假设。对已登记的分析问题，按 `references/analysis_review.md` 汇总 `data/analysis_review.json`，在综合摘要逐题放置 `<!-- analysis:D1 -->`。有子问题时用 `addresses` 绑定观察，逐项写 `checks`。把首要决策放在摘要开头。证据不足就说明未决原因，禁止按来源票数选答案。
 先按 `references/report_delivery.md` 完成并核证 `report/_synthesis.md`：按必答问题逐题写判断、为什么、证据边界（含改变判断的信号），`merge.py` 会校验结构。
 
