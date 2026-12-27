@@ -24,6 +24,7 @@
 - **问题 ID 与验收条件**：为上述问题分配 `Q1…`，说明什么证据足以回答；从技术机制、采用者/成本、反方/失败场景选取适用视角，避免都来自供应商宣传。
 - 按 `delivery_brief.json` 的 `p0_questions` 逐题填写本章 `research_questions`，保留题号和 P0 优先级。回答原句、未解决的原因及其决策影响应与正文对应。正反共用证据用 `evidence_role_notes` 分别注明成立条件。
 - **检索与覆盖记录**：按 `references/research_quality.md` 写入 `.meta.json.research_questions / search_log`；问题在研究前登记，每轮只记录可观察的查询与结果。
+- 每道 P0 都要答到问题本身。缺数时按 `references/discovery.md` 登记 `search_log.route` 与 `decision_response`。记录哪个新证据会让读者换一个决定。核实每人能承担的数量、实际可用人数和任务总量是否匹配。
 - **停止与降级条件**：核心问题已回答且反向检索完成时停止扩展；连续 3 轮无新进展按既有预算熔断，保留未回答问题和缺口原因。
 - **已有资料**：
 - **缺失资料**：

@@ -13,6 +13,8 @@
 
 保留新课题的 `cross_source_review`。登记分析问题时查找反证，识别同源材料。涉及数值验收时先按[跨来源复核](references/source_comparison.md)登记 `decision_rule`，再逐条核对读数和排除理由。证据不足时保留未决并写清下一步要核实什么。
 
+新课题保留 `discovery_review`。分章后按 `references/discovery.md` 运行 `uv run python tools/discovery.py --root <课题目录> --drafts`。核心问题没有实质答案时，即使原缺口清单优先级较低，也先换来源补查。交付前区分已知、推断、对标和建议，说明人手等限制及验证条件。
+
 ## 中文术语与翻译
 
 所有入口在启动和分章前读取 [中文术语约定](references/terminology.md)。先核对行业中文用法和原文语境，分章前由主笔填写本课题 `data/glossary.md`，保留 `sources/delivery_brief.json` 的 `glossary_required`。同一概念固定一个正文名称，不同义项分行。优先采用读者熟悉的说法。专业英文更易理解时保留原词，按需在首次出现时解释用途。模型用量、上下文和计费用小写 token，身份认证场景另按原意选词。缩写首次出现照顾目标读者，业务动作写清谁负责什么。产品名、原话和代码按原文保留。不要把其他课题的译法自动带入本次研究。

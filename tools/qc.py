@@ -1248,7 +1248,7 @@ def check_research_quality(report: Report, root: Path, strict: bool, md_text: st
         except (OSError, ValueError) as exc:
             issues = [f"无法检查交付约定：{exc}"]
         else:
-            review = independent_review.evaluate(root, brief, state, depth)
+            review = independent_review.evaluate(root, brief, state, depth, body=delivery_body(md_text))
             scorecard["review"] = review
             issues.extend(review["errors"])
             report.warnings.extend("研究评审：" + w for w in review["warnings"])

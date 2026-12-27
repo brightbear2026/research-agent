@@ -142,6 +142,19 @@ def capture_demo(folder: Path):
             check_reader(browser, folder)
             from tests.test_source_comparison import check_threshold
             check_threshold(browser, folder)
+            service = DEMO.parent / "field-service/report/research_report.html"
+            mobile.set_content(service.read_text(encoding="utf-8"))
+            mobile.wait_for_selector("body.ready")
+            mobile.evaluate("document.fonts.ready")
+            chart = mobile.locator('figure[data-visual="bars"]')
+            expect(chart).to_have_count(1)
+            expect(mobile.locator(".line.analysis")).to_contain_text("还差 3 人")
+            expect(mobile.locator(".line.test")).to_contain_text("返工时间")
+            chart.evaluate("el => el.scrollIntoView({block:'center'})")
+            mobile.screenshot(path=folder / "field-service.png", animations="disabled")
+            mobile.set_viewport_size({"width": 390, "height": 844})
+            assert mobile.evaluate("document.documentElement.scrollWidth <= innerWidth")
+            expect(mobile.locator(".line.action").last).to_contain_text("取消借调")
             assert not errors, errors
         finally:
             browser.close()

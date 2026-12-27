@@ -117,6 +117,10 @@ uv run python tools/independent_review.py --root projects/my-topic --scan --deci
 
 旧课题不自动启用此项验收。规则只识别常见中文表达和部分英文摘录，复杂同义改写、省略主语、多项指标混写和隐含前提均可能漏检或误报。提示不是事实裁决。程序不会自动读完整来源、改稿或把其他课题的结论带入本题。
 
+## 怎样核对证据不全时的建议
+
+按[决策说明](discovery.md)核对 `items` 中的 `context.decision_response`。部分回答和未回答题仍填 `limited`。比较两种做法能否实施、什么材料能改变建议、人数是否按同一周期测算。对 `support` 中的 `/inference` 和 `/benchmark` 分别按 `inferred` 和 `attributed` 核对原文。查不到原文时退回补查或去掉该项。不能用另一家机构的案例证实目标机构的做法。
+
 ## 补研到什么时候
 
 例如原文只给出了总工时，报告却建议削减高峰班次。此时填 `needs_research`，在 `reason` 写明缺少分时段数据，在 `search_for` 写“查同批工单高峰期人工负荷与等待时间”，在 `stop_when` 写“取得同口径记录，或核实没有分时段记录后停止”。

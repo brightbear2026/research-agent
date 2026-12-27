@@ -1,0 +1,702 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>6 名工程师能在一个月内巡检完 35 个站点吗？</title>
+<style>
+:root {
+  --paper:#faf9f5; --ink:#192924; --sub:#52625d; --line:#cbd3cd; --wash:#edf1ec;
+  --teal:#006555; --rust:#a14122; --serif:"Songti SC","STSong","Noto Serif CJK SC","Source Han Serif SC",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  --bar:50px; --measure:42em; --wide:52em;
+}
+html[data-theme="dark"] {
+  color-scheme:dark; --paper:#14201e; --ink:#f3f2e9; --sub:#b0bfbb; --line:#394c46;
+  --wash:#1e302b; --teal:#86d7c0; --rust:#ffac89;
+}
+* {box-sizing:border-box}
+html {scroll-padding-top:calc(var(--bar) + 16px)}
+body {margin:0;background:var(--paper);color:var(--ink);font:17px/1.9 var(--sans);overflow-wrap:anywhere}
+a {color:var(--teal);text-underline-offset:.24em;text-decoration-thickness:1px}
+a:hover,button:hover,summary:hover {color:var(--rust)}
+button,input {font:inherit;color:inherit;border:0;background:none;padding:0}
+button,summary {cursor:pointer}
+button {min-height:36px;white-space:nowrap}
+button[aria-pressed="true"] {color:var(--teal);text-decoration:underline;text-underline-offset:5px}
+:focus-visible {outline:2px solid var(--teal);outline-offset:3px}
+[hidden],body:not(.ready) :is(.bar,.fold,#filter),dialog:not([open]) {display:none!important}
+.skip {position:fixed;top:-5em;left:1em;background:var(--paper);z-index:12}
+.skip:focus {top:0}
+.bar {position:sticky;top:0;z-index:6;background:var(--paper);border-bottom:1px solid var(--line)}
+.tools {height:var(--bar);max-width:1480px;padding:0 3vw;display:flex;align-items:center;gap:24px;font-size:14px;margin:auto}
+.current {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--sub);text-decoration:none;margin-right:auto}
+#menu {color:var(--teal);font-weight:650}
+#menu:before {content:"";display:inline-block;width:14px;height:7px;border-block:1.5px solid;vertical-align:2px;margin-right:8px}
+#progress {position:absolute;bottom:-1px;height:2px;left:0;width:100%;transform-origin:left;transform:scaleX(0);background:var(--teal)}
+.layout {display:grid;grid-template-columns:clamp(236px,21vw,308px) minmax(0,1fr);max-width:1480px;margin:auto}
+.layout.solo,body.focus .layout {display:block}
+#outline {position:sticky;top:var(--bar);height:calc(100vh - var(--bar));height:calc(100dvh - var(--bar));padding:36px 20px 72px 2.6vw;border-right:1px solid var(--line);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;font-size:14px;line-height:1.55;background:var(--paper)}
+#outline a {text-decoration:none;color:var(--sub)}
+#outline a:is(:hover,[aria-current]),.group.active .group-head a {color:var(--teal);font-weight:650}
+#outline .index-title {display:block;color:var(--ink);font:700 20px/1.5 var(--serif);letter-spacing:.08em;margin-bottom:12px}
+#filter {border-bottom:1px solid var(--line);margin:0 0 16px;width:100%;height:38px;border-radius:0;font-size:14px}
+#filter::placeholder {color:var(--sub)}
+.group-head {display:flex;align-items:start;gap:3px}
+.group-head a {display:flex;gap:10px;padding:10px 0;flex:1}
+.group-head a span:first-child:not(:only-child) {flex:none;white-space:nowrap;font:500 13px/1.7 ui-monospace,monospace;color:var(--teal)}
+.group-head a span:last-child {min-width:0;text-wrap:balance;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.group-head a:is(:hover,:focus-visible) span:last-child,.searching .group-head a span:last-child {min-width:0;text-wrap:balance;display:block}
+.fold {flex:0 0 26px}
+.fold:before {content:"";display:inline-block;width:7px;height:7px;border:1px solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);margin-bottom:2px}
+.fold[aria-expanded="true"]:before {transform:rotate(45deg)}
+.sub {padding:2px 0 8px 12px;margin-left:6px;border-left:1px solid var(--line)}
+.sub a {display:block;padding:6px 2px;font-size:13px}
+.sub .level-3 {padding-left:14px}
+main {width:100%;max-width:calc(var(--wide) + 8vw);min-width:0;padding:42px 4vw 80px;margin:0 auto}
+.mast {border-top:3px solid var(--ink);padding-bottom:19px;border-bottom:1px solid var(--line)}
+.edition,.dialog-head,footer {display:flex;align-items:baseline;justify-content:space-between;gap:1em;font-size:14px;color:var(--sub)}
+.edition {padding:12px 0 25px;font-variant-numeric:tabular-nums}
+.edition span:first-child {color:var(--teal);letter-spacing:.14em;font-weight:650}
+h1,h2,h3,.question,.check-title {text-wrap:pretty;line-break:strict}
+.mast h1 {font:700 clamp(34px,4.1vw,59px)/1.21 var(--serif);letter-spacing:-.025em;margin:0;text-wrap:balance}
+.subtitle {font:500 clamp(18px,1.6vw,24px)/1.6 var(--serif);margin:9px 0 0;color:var(--sub)}
+details {font:14px/1.7 var(--sans);color:var(--sub)}
+summary {color:var(--teal);width:fit-content}
+.scope {margin-top:14px}
+.scope p {margin:6px 0 0}
+article {display:flow-root}
+article > :is(p,ul,ol,blockquote,pre,h3,h4,h5,h6,details) {max-width:var(--measure);margin:1.05em auto}
+article > :is(ul,ol) {padding-left:1.4em}
+article li {margin:.4em 0}
+li::marker {color:var(--teal);font-variant-numeric:tabular-nums}
+article > h1 {font:700 clamp(29px,2.85vw,42px)/1.37 var(--serif);margin:3em 0 1em;border-top:3px solid;padding-top:.68em;text-wrap:balance}
+article > h1.summary {color:var(--teal);font:650 14px/1.55 var(--sans);letter-spacing:.14em;margin:26px 0 12px;border:0;padding:0}
+article > h2 {font:700 clamp(23px,2vw,30px)/1.48 var(--serif);margin:2.4em auto .9em;max-width:714px;text-wrap:pretty}
+article > h3 {font:650 20px/1.6 var(--sans);max-width:714px;padding-top:1.15em;border-top:1px solid var(--line);margin:2em auto .8em}
+article > h4 {margin-top:2em}
+.chapter-links {display:flex;flex-wrap:wrap;gap:1.6em;margin:-8px 0 32px;font-size:14px}
+.chapter-links a {text-decoration:none;border-bottom:1px solid var(--line)}
+article > h2.landmark {font:650 16px/1.6 var(--sans);color:var(--teal);letter-spacing:.08em;border-top:1px solid var(--line);padding-top:.8em;margin-bottom:.5em}
+.chapter-links + .landmark {margin-top:0}
+.chapter-links + .landmark + p {font:600 19px/1.85 var(--serif);max-width:714px;margin-top:.45em}
+article > hr {border:0;border-top:1px solid var(--line);margin:3em auto}
+article > hr:has(+h1) {display:none}
+article > .question, article > .judgment {max-width:none}
+article > .question {font:700 clamp(23px,2.1vw,32px)/1.5 var(--serif);margin:0 auto 10px}
+article > .question strong {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+article > .judgment {margin:0 auto 24px;font-size:1.12em;line-height:1.78}
+.line strong:first-child {color:var(--teal);margin-right:.48em;font-size:.9em;letter-spacing:.03em}
+.line.limit strong:first-child {color:var(--rust)}
+.line.locator {font-size:15px;color:var(--sub);max-width:714px}
+.line.answer {font-weight:550}
+article > .check-title {max-width:714px;margin:2em auto .5em;font:700 22px/1.55 var(--serif);padding-top:18px;border-top:1px solid var(--line)}
+.tag {font-size:.8em;font-weight:600;margin-right:.45em;color:var(--teal)}
+.tag-guess,.tag-dispute {color:var(--rust)}
+body:not(.evidence) .tag-fact {display:none}
+sup.cite {font-size:.69em;line-height:0;vertical-align:.5em;margin:0 .1em;font-variant-numeric:tabular-nums}
+.cite a {text-decoration:none;font-weight:600;padding:3px 2px}
+.cite a:hover,.evidence .cite a {background:var(--wash);text-decoration:underline}
+.cite + .cite:before {content:",";color:var(--teal)}
+article ol:has(>li[id^="ref-"]) {font-size:14px;line-height:1.65;max-width:714px;color:var(--sub);padding-left:2.6em}
+li[id^="ref-"] {padding:10px 0;border-top:1px solid var(--line)}
+li:target {background:var(--wash)}
+blockquote {padding:4px 1.5em;color:var(--sub);font-family:var(--serif)}
+pre,code {font: .91em/1.65 ui-monospace,monospace;background:var(--wash)}
+pre {overflow:auto;padding:16px}
+.timeline {list-style:none;padding:0}
+.timeline li {display:grid;grid-template-columns:minmax(84px,22%) 1fr;gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.t-time {color:var(--teal);font-weight:600;font-variant-numeric:tabular-nums}
+figure,.mermaid {margin:2.3em 0}
+figure img {display:block;max-width:100%;height:auto;margin:auto}
+figure img[role="button"],.source-capture,.mermaid[role="button"] {cursor:zoom-in}
+.source-capture {display:block;background:var(--wash);padding:12px}
+.source-capture img {max-height:270px;object-fit:contain}
+.source-capture:after {content:"查看完整原图";display:block;font-size:13px;text-align:center;margin-top:6px}
+.source-capture img:target {max-height:none}
+figcaption {border-top:1px solid var(--line);font-size:14px;line-height:1.65;color:var(--sub);padding-top:10px;margin:12px auto}
+figcaption b {color:var(--ink);font-size:15px}
+figcaption details {margin-top:6px}
+.mermaid {overflow:auto;text-align:center;white-space:pre-wrap;font-size:15px}
+.mermaid svg {height:auto}
+.mermaid-wide svg,.mermaid-timeline svg {min-width:1080px}
+.table-wrap {overflow:auto;margin:1.5em 0;max-width:100%}
+.table-wrap:has(thead tr:first-child > *:nth-child(4)) table {min-width:600px}
+.table-wrap:has(thead tr:first-child > *:nth-child(5)) table {min-width:750px}
+.table-wrap:has(thead tr:first-child > *:nth-child(6)) table {min-width:900px}
+.table-wrap:has(thead tr:first-child > *:nth-child(7)) table {min-width:1050px}
+.table-wrap:has(thead tr:first-child > *:nth-child(8)) table {min-width:1200px}
+.table-wrap:has(thead tr:first-child > *:nth-child(9)) table {min-width:1350px}
+.table-wrap:has(thead tr:first-child > *:nth-child(n+10)) table {min-width:1500px}
+table {width:100%;border-collapse:collapse;font-size:15px;line-height:1.68;font-variant-numeric:tabular-nums;border-top:2px solid var(--ink)}
+th,td {border-bottom:1px solid var(--line);padding:12px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th {font-size:14px;color:var(--teal);background:var(--wash);font-weight:650}
+tr:hover td {background:var(--wash)}
+td:first-child {font-weight:550}
+.metric-table th {background:transparent;color:var(--sub);font-weight:500;font-size:13px;padding-block:8px}
+.metric-table td {vertical-align:middle}
+.metric-table td:first-child {font:600 clamp(22px,2vw,30px)/1.35 var(--serif);color:var(--teal);width:20%;font-variant-numeric:tabular-nums;white-space:nowrap}
+.metric-table td:nth-child(2) {width:26%;font-weight:600}
+.metric-table td:last-child {color:var(--sub)}
+.backref {font-size:13px;color:var(--teal);margin-left:10px;min-height:22px}
+.metric-table :is(td,th):first-child {padding-left:0}
+.expand {display:block;margin:-1.6em 0 1em auto;color:var(--teal);font-size:13px}
+footer {margin:4em 0 0;border-top:1px solid var(--line);padding-top:18px;flex-wrap:wrap}
+body:has(dialog[open]) {overflow:hidden}
+dialog {padding:0;border:1px solid var(--line);background:var(--paper);color:var(--ink);max-width:96vw;max-height:94vh;width:96vw}
+dialog[open] {display:flex;flex-direction:column}
+dialog::backdrop {background:rgb(12 23 21 / .64)}
+dialog.reference {width:min(580px,92vw)}
+.dialog-head {padding:10px 20px;align-items:center;border-bottom:1px solid var(--line);color:var(--teal)}
+#viewer-title {margin-right:auto;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#content {min-height:0;overflow:auto;overscroll-behavior:contain;padding:20px}
+#content img {display:block;max-width:100%;margin:auto;cursor:zoom-in}
+#content img.actual {max-width:none;cursor:zoom-out}
+#content .table-wrap {margin:0;overflow:visible}
+#content th {position:sticky;top:-20px}
+#content .mermaid {cursor:default}
+#content .mermaid svg {width:100%;max-width:none!important}
+#content a {overflow-wrap:anywhere}
+#content .return {margin-top:1.2em;display:block;font-size:14px}
+.linked-original {display:none}
+.linked-original:target {display:block;margin:1em auto;max-width:100%}
+@media screen and (max-width:960px) {
+  .layout {display:block}
+  #outline {position:static;height:auto;max-height:60vh;padding:20px}
+  .ready #outline {position:fixed;z-index:5;top:var(--bar);left:0;width:min(380px,94vw);height:calc(100dvh - var(--bar));max-height:none;padding:22px 22px 70px;border-bottom:1px solid var(--line)}
+  main {padding-top:28px}
+  #filter {font-size:16px}
+}
+@media screen and (max-width:640px) {
+  body {font-size:16px;line-height:1.84}
+  .tools {gap:15px;font-size:13px;padding:0 5vw}
+  .current {font-size:12px}
+  .edition {font-size:12px;padding:10px 0 17px}
+  main {padding:22px 5vw 50px}
+  .mast h1 {font-size:clamp(31px,8.5vw,39px)}
+  .subtitle {font-size:18px}
+  article > h3 {font-size:18px}
+  article > .judgment {font-size:17px}
+  .metric-table :is(table,tbody,tr,td) {display:block;width:100%!important;white-space:normal!important}
+  .metric-table thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .metric-table tr {border-bottom:1px solid var(--line);padding:14px 0;display:grid;grid-template-columns:32% 1fr;gap:8px;align-items:center}
+  .metric-table td {padding:0;border:0}
+  .metric-table td:last-child {grid-column:1/-1;font-size:14px}
+  .metric-table td:first-child {font-size:21px}
+  .line strong:first-child {font-size:14px}
+  table {font-size:14px}
+  .table-wrap:not(.metric-table):has(th:nth-child(3)) table {min-width:480px}
+  th,td {padding:9px}
+  .dialog-head,#content {padding:12px}
+  #content th {top:-12px}
+}
+@page {size:A4;margin:16mm 15mm 18mm}
+@media print {
+  html,html[data-theme] {color-scheme:light;--paper:white;--ink:#111;--sub:#333;--teal:#004c42;--line:#a3ada8;--wash:#f2f4f3;--rust:#71331c}
+  .bar,#outline,.expand,.backref,.chapter-links,dialog,.skip,footer,.source-capture:after {display:none!important}
+  body,body:has(dialog[open]) {overflow:visible;font:10.5pt/1.7 var(--sans)}
+  .layout,main {display:block;max-width:none;padding:0}
+  .mast h1 {font-size:28pt}
+  article > h1:not(.summary) {break-before:page;margin-top:0;font-size:21pt}
+  article > h2 {font-size:15pt}
+  article > h3,.check-title {font-size:13pt}
+  h1,h2,h3,h4,.check-title,.question,.mast {break-after:avoid}
+  p,li {orphans:3;widows:3}
+  pre {white-space:pre-wrap}
+  .table-wrap,.mermaid {overflow:visible}
+  .table-wrap table,.mermaid svg {width:100%!important;min-width:0!important;max-width:100%!important}
+  tr,figure,blockquote,.page-break-inside {break-inside:avoid}
+  .page-break {break-before:page}
+  th,td,.metric-table th,figcaption,details {padding:4pt;font-size:8.5pt;line-height:1.45}
+  .metric-table td:first-child {font-size:14pt;white-space:normal}
+  figure img {max-height:185mm;object-fit:contain}
+  .source-capture img {max-height:65mm}
+  a {color:inherit;text-decoration:none}
+  .cite a {color:var(--teal)}
+}
+
+/* Charts and paths share the reader's type and ink in both themes. */
+.visual-index {margin:0 0 12px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.visual-index a {display:block;padding:7px 0 2px;font-size:13px}
+.searching .visual-index {display:none}
+.report-visual {border-block:1px solid var(--line);padding:16px 0 12px;margin:2em auto}
+.viz-label {display:flex;gap:1em;align-items:baseline;font-size:14px;font-weight:650;color:var(--teal)}
+.viz-label span {font-weight:400;color:var(--sub);font-size:13px}
+.viz-label button {margin-left:auto;flex:none;font-weight:400;font-size:13px}
+.report-visual figcaption {border:0;padding:0;margin:8px 0 20px;color:var(--ink);font:700 clamp(19px,2vw,25px)/1.55 var(--serif);text-wrap:pretty}
+.report-visual details {margin-top:16px}
+.viz-plot {overflow:auto;container-type:inline-size;max-width:100%;font-variant-numeric:tabular-nums}
+.viz-plot svg {display:block;margin:auto;width:100%;height:auto;max-width:1160px;fill:var(--ink);font:16px var(--sans);font-variant-numeric:tabular-nums}
+.viz-plot .compact {display:none;font-size:12px;max-width:485px}
+.viz-plot .axis {fill:var(--sub);font-size:.94em}
+.viz-plot :is(.node,.number,.value,.weight) {font-weight:650}
+.viz-plot .number {font-size:1.3em}
+.viz-plot .value {font-size:1.09em}
+.viz-plot .band-0 {fill:var(--teal);opacity:.44}
+.viz-plot .band-1 {fill:var(--rust);opacity:.8}
+.viz-plot .band-2 {fill:var(--sub);opacity:.42}
+.viz-plot .weight {paint-order:stroke;stroke:var(--paper);stroke-width:5px;stroke-linejoin:round}
+.viz-plot :is(.measure-bar,.fall,circle) {fill:var(--teal)}
+.viz-plot .rise {fill:var(--rust)}
+.viz-plot :is(.bridge,.axis-line,.series) {fill:none;stroke:var(--sub)}
+.viz-plot .bridge {stroke-dasharray:4 3}
+.viz-plot .series {stroke:var(--teal);stroke-width:3}
+.viz-plot circle {stroke:var(--paper);stroke-width:2px}
+@container (max-width:619px) {
+  .viz-plot .wide {display:none}
+  .viz-plot .compact {display:block}
+}
+#content .viz-plot {min-width:710px}
+.decision-path {margin:0;padding:0;list-style:none;line-height:1.6}
+.decision-path li {margin:0;display:grid;grid-template-columns:1fr 1fr;column-gap:62px;align-items:center}
+.decision-path .gate {font-weight:650;display:flex;gap:.8em;align-items:baseline}
+.decision-path .gate span {flex:none;white-space:nowrap;color:var(--teal);font-size:.88em}
+.decision-path :is(.exit,.pass) {position:relative;display:flex;align-items:baseline;gap:12px}
+.decision-path b {flex:none;font-size:.85em}
+.decision-path .exit b {color:var(--rust)}
+.decision-path .pass {grid-column:1;padding:16px 0 16px 40px;color:var(--sub);font-size:.92em}
+.decision-path .pass b {color:var(--teal)}
+.decision-path li:last-child .pass {grid-column:1/-1;padding-bottom:0;color:var(--teal);font-weight:650;font-size:1em}
+.exit:before,.pass:before,.trace-path p:not(:last-child):after,.test-path .test:before {content:"";position:absolute;display:block}
+.exit:before {width:40px;left:-54px;top:calc(50% - 5px);height:10px;background:var(--rust);clip-path:polygon(0 44%,78% 44%,78% 0,100% 50%,78% 100%,78% 56%,0 56%)}
+.pass:before,.trace-path p:not(:last-child):after,.test-path .test:before {width:10px;background:var(--teal);clip-path:polygon(44% 0,56% 0,56% calc(100% - 8px),100% calc(100% - 8px),50% 100%,0 calc(100% - 8px),44% calc(100% - 8px))}
+.pass:before {left:4px;top:6px;bottom:6px}
+.trace-path,.test-path {max-width:var(--measure);margin:2em auto;line-height:1.75}
+.trace-path {counter-reset:stage}
+.trace-path p {position:relative;padding:0 0 22px 48px;margin:0;counter-increment:stage}
+.trace-path p:last-child {padding-bottom:0}
+.trace-path p:before {content:counter(stage,decimal-leading-zero);position:absolute;left:0;color:var(--teal);font-weight:650;font-variant-numeric:tabular-nums}
+.trace-path p:after {top:31px;bottom:4px;left:5px}
+.test-path {display:grid;grid-template-columns:1fr 1fr;gap:44px 32px}
+.test-path p {position:relative;margin:0}
+.test-path strong:first-child {display:block;color:var(--teal);margin:0 0 6px;font-size:.93em}
+.test-path p:nth-child(2) strong:first-child {color:var(--rust)}
+.test-path p:not(.test):after {content:"";position:absolute;bottom:-18px;left:50%;width:calc(50% + 16px);height:14px;border-bottom:1px solid var(--sub);border-left:1px solid var(--sub)}
+.test-path p:nth-child(2):after {left:-16px;border-left:0;border-right:1px solid var(--sub)}
+.test-path .test {grid-column:1/-1;background:var(--wash);padding:14px 20px}
+.test-path .test:before {left:calc(50% - 5px);top:-27px;height:25px}
+@container (max-width:574px) {
+  .decision-path {font-size:15px}
+  .decision-path li {column-gap:30px}
+  .decision-path .gate,.decision-path :is(.exit,.pass) {gap:6px}
+  .decision-path .pass {padding-left:23px}
+  .exit:before {left:-27px;width:22px}
+}
+@media(max-width:620px) {
+  .test-path {display:block;border-left:1px solid var(--line);padding-left:18px}
+  .test-path p:not(.test) {margin-bottom:22px}
+  .test-path p:not(.test):after {left:-19px;top:12px;width:12px;height:0;border:0;border-top:1px solid var(--sub)}
+  .test-path .test:before {left:-23px;top:-19px;height:25px}
+  .trace-path p {padding-left:35px}
+}
+@media print {
+  .viz-label button {display:none}
+  .viz-plot {overflow:visible}
+  .viz-plot svg {min-width:0!important}
+  .trace-path,.test-path,.viz-plot {break-inside:avoid}
+}
+.predictions td:first-child {position:relative;padding-right:38px}
+.predictions td:first-child:after {content:"→";position:absolute;right:8px;top:calc(50% - 1em);color:var(--teal);font-size:1.25em}
+.viz-plot .series ~ .value {paint-order:stroke;stroke:var(--paper);stroke-width:4px}</style>
+</head>
+<body id="top">
+<a class="skip" href="#reading">跳到正文</a>
+<header class="bar">
+  <div class="tools">
+<button id="menu" aria-controls="outline" aria-expanded="true">目录</button>    <a class="current" href="#top">6 名工程师能在一个月内巡检完 35 个站点吗？</a>
+    <button id="evidence" aria-pressed="false">证据标记</button>
+    <button id="theme" aria-pressed="false">深色</button>
+    <button id="print">打印</button>
+  </div>
+  <div id="progress"></div>
+</header>
+<div class="layout">
+  <nav id="outline" aria-label="报告目录">
+    <a class="index-title" href="#top">全篇目录</a>
+    <section class="group">
+      <div class="group-head">
+        <a href="#sec-1" title="综合摘要">
+<span>综合摘要</span>
+        </a>
+      </div>
+    </section>
+    <section class="group">
+      <div class="group-head">
+        <a href="#sec-2" title="第 1 章 先看路上花了多少时间">
+<span>01</span><span>先看路上花了多少时间</span>
+        </a>
+<button class="fold" aria-expanded="true" aria-label="展开或收起先看路上花了多少时间" aria-controls="list-sec-2"></button>      </div>
+      <div class="sub" id="list-sec-2">
+<a class="level-2" href="#sec-3">怎样避免误读</a>
+      </div>
+    </section>
+    <section class="group">
+      <div class="group-head">
+        <a href="#references-section">
+<span>参考文献</span>
+        </a>
+      </div>
+    </section>
+  </nav>
+  <main id="reading">
+    <header class="mast">
+      <div class="edition">
+        <span>模拟研究报告</span>
+      </div>
+      <h1>6 名工程师能在一个月内巡检完 35 个站点吗？</h1>
+<p class="subtitle">现场服务排班 · 教学案例，所有资料和数字均为模拟</p>      <details class="scope">
+        <summary>研究范围与版本 · 引用 3 项</summary>
+      </details>
+    </header>
+    <article>
+      <h1 id="sec-1" class="summary">综合摘要</h1>
+<p class="line judgment"><strong>研究判断</strong> 现在还不能承诺月底全部完成，也不能断言必须加人。关键在于上个月的排班还剩多少可用工时。</p>
+<figure class="report-visual" data-visual="bars" id="visual-1"><div class="viz-label">图 01　对比图<span>最少人数（人）</span></div><figcaption>同样巡检 35 个站点，按三种假设分别需要多少人<sup class="cite"><a href="#ref-3" aria-label="参考文献 3">3</a></sup></figcaption><div class="viz-plot" role="region" aria-label="对比图" tabindex="0"><svg class="wide" viewBox="0 0 720 132" role="img" aria-labelledby="plot-1-wide-title plot-1-wide-desc" style="min-width:619px"><title id="plot-1-wide-title">同样巡检 35 个站点，按三种假设分别需要多少人</title><desc id="plot-1-wide-desc">最少人数（人）。每月 4 站 → 9；每月 5 站 → 7；每月 6 站 → 6</desc><text x="180.00" y="26.00" text-anchor="end" class="">每月 4 站</text><rect x="192" y="12" width="410.00" height="18" class="measure-bar"/><text x="612.00" y="27.00" text-anchor="start" class="value">9</text><text x="180.00" y="68.00" text-anchor="end" class="">每月 5 站</text><rect x="192" y="54" width="318.89" height="18" class="measure-bar"/><text x="520.89" y="69.00" text-anchor="start" class="value">7</text><text x="180.00" y="110.00" text-anchor="end" class="">每月 6 站</text><rect x="192" y="96" width="273.33" height="18" class="measure-bar"/><text x="475.33" y="111.00" text-anchor="start" class="value">6</text></svg><svg class="compact" viewBox="0 0 348 132" role="img" aria-labelledby="plot-1-compact-title plot-1-compact-desc" style="min-width:299px"><title id="plot-1-compact-title">同样巡检 35 个站点，按三种假设分别需要多少人</title><desc id="plot-1-compact-desc">最少人数（人）。每月 4 站 → 9；每月 5 站 → 7；每月 6 站 → 6</desc><text x="96.00" y="26.00" text-anchor="end" class="">每月 4 站</text><rect x="108" y="12" width="158.00" height="18" class="measure-bar"/><text x="276.00" y="27.00" text-anchor="start" class="value">9</text><text x="96.00" y="68.00" text-anchor="end" class="">每月 5 站</text><rect x="108" y="54" width="122.89" height="18" class="measure-bar"/><text x="240.89" y="69.00" text-anchor="start" class="value">7</text><text x="96.00" y="110.00" text-anchor="end" class="">每月 6 站</text><rect x="108" y="96" width="105.33" height="18" class="measure-bar"/><text x="223.33" y="111.00" text-anchor="start" class="value">6</text></svg></div><details><summary>查看原表</summary><div class="table-wrap" tabindex="0" role="region" aria-label="数据表"><table>
+<thead>
+<tr>
+<th>假设每人巡检量</th>
+<th>最少人数（人）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>每月 4 站</td>
+<td>9</td>
+</tr>
+<tr>
+<td>每月 5 站</td>
+<td>7</td>
+</tr>
+<tr>
+<td>每月 6 站</td>
+<td>6</td>
+</tr>
+</tbody>
+</table></div>
+</details></figure>
+<p>在这三种假设中，只有每人每月能巡检 6 个站点时，现有团队才够用。人数按所需工作量向上取整，未计入应急值班。三种假设都需要现场验证。<sup class="cite"><a href="#ref-3" aria-label="参考文献 3">3</a></sup></p>
+<h1 id="sec-2">第 1 章 先看路上花了多少时间</h1>
+<p><span class="tag tag-fact">事实</span>试点期间，6 名工程师在一个月内完成了 24 个站点的巡检。<sup class="cite"><a href="#ref-1" aria-label="参考文献 1">1</a></sup> 这相当于平均每人完成 4 个站点。下个月要增加到 35 个站点，人数不变。<sup class="cite"><a href="#ref-1" aria-label="参考文献 1">1</a></sup></p>
+<p class="line question"><strong>决策问题</strong> 上次的记录能证明 6 名工程师可以在一个月内巡检完 35 个站点吗？</p>
+<p class="line limit"><strong>证据缺口</strong> 当月没有记录路程、返工工时和空闲时间，无法确定每人最多能负责多少个站点。</p>
+<p class="line limit"><strong>对决定的影响</strong> 只凭这份月报，不能向客户承诺下个月一定能巡检完所有站点。</p>
+<p class="line reason"><strong>研究推断</strong> 试点只记录了完成量，不能由此推断工程师已经满负荷工作。<sup class="cite"><a href="#ref-1" aria-label="参考文献 1">1</a></sup></p>
+<p class="line locator"><strong>其他机构的做法</strong> 乙地维修组按路线排班，单独记录往返时间和返工工时。<sup class="cite"><a href="#ref-2" aria-label="参考文献 2">2</a></sup></p>
+<p class="line analysis"><strong>人数测算</strong> 假设每人最多负责 4 个站点，覆盖 35 个站点至少需要 9 人。若可投入 6 人，最多能覆盖 24 个站点，还差 3 人。</p>
+<p class="line action"><strong>建议行动</strong> 排班负责人先为现有团队安排试点中已跑过的路线，对新增站点按距离分组试跑，再向客户确认日期。</p>
+<p class="line action"><strong>其他选择</strong> 如果交付日期不能改，先预留其他班组的支援时间，试跑后再确定实际借调人数。</p>
+<p class="line test"><strong>如何验证</strong> 由班组长抽取远近不同的路线，分别记录路程、现场作业和返工时间，并核对下月可用工时。</p>
+<p class="line action"><strong>改判条件</strong> 如果现有团队按实测工时能排完全部站点并留出返工时间，就取消借调。否则按路线拆分任务，落实支援或协商分批完成。</p>
+<h2 id="sec-3">怎样避免误读</h2>
+<p>相同数量的站点，如果分散在远郊，往返耗时就可能更长。乙地的排班方法值得试用。两地路线不同，乙地能完成多少个站点不能用来推算甲地的上限。<sup class="cite"><a href="#ref-2" aria-label="参考文献 2">2</a></sup></p>
+<p>本例只演示缺少关键记录时如何安排下一步。所有原文和测算假设均为模拟材料。</p>
+
+<h2 id="references-section">参考文献</h2><ol>
+<li value="1" id="ref-1">甲地维修组. 《巡检试点月报》. <a href="https://github.com/brightbear2026/research-agent/blob/v3.12.0/examples/field-service/records/pilot.txt" target="_blank" rel="noopener">https://github.com/brightbear2026/research-agent/blob/v3.12.0/examples/field-service/records/pilot.txt</a>（第 2 行；等级 B）.</li>
+<li value="2" id="ref-2">乙地维修组. 《巡检排班记录》. <a href="https://github.com/brightbear2026/research-agent/blob/v3.12.0/examples/field-service/records/peer.txt" target="_blank" rel="noopener">https://github.com/brightbear2026/research-agent/blob/v3.12.0/examples/field-service/records/peer.txt</a>（第 2 行；等级 B）.</li>
+<li value="3" id="ref-3">教学案例. 《人数测算假设》. <a href="https://github.com/brightbear2026/research-agent/blob/v3.12.0/examples/field-service/records/scenario.txt" target="_blank" rel="noopener">https://github.com/brightbear2026/research-agent/blob/v3.12.0/examples/field-service/records/scenario.txt</a>（第 2 行；等级 B）.</li>
+</ol>    </article>
+    <footer><a href="#top">回到篇首</a><span>本报告由研究代理辅助生成。图表来源与证据限制见正文。</span></footer>
+  </main>
+</div>
+<dialog id="viewer" aria-labelledby="viewer-title">
+  <div class="dialog-head"><span id="viewer-title"></span><button id="zoom" hidden>原始尺寸</button><button id="close" autofocus>关闭</button></div>
+  <div id="content" tabindex="0"></div>
+</dialog>
+<script>
+(function(){
+  'use strict';
+  const makeButton = (label, handler) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click', handler);
+    return button;
+  };
+const byId = id => document.getElementById(id);
+const all = (selector, base = document) => Array.from(base.querySelectorAll(selector));
+const root = document.documentElement, body = document.body;
+const menu = byId('menu'), outline = byId('outline'), filter = byId('filter');
+const narrow = matchMedia('(max-width: 960px)');
+const viewer = byId('viewer'), content = byId('content'), zoom = byId('zoom');
+const canPreview = typeof viewer.showModal === 'function';
+const title = document.querySelector('.current'), initialTitle = title.textContent;
+const sections = all('#outline a[href^="#sec-"], #outline a[href="#references-section"]').map(link => ({
+  link, heading: byId(link.hash.slice(1)), group: link.closest('.group')
+})).filter(item => item.heading);
+const groups = all('.group');
+let active = null;
+
+function setOpen(group, open) {
+  const button = group.querySelector('.fold');
+  if (!button) return;
+  button.setAttribute('aria-expanded', String(open));
+  group.querySelector('.sub').hidden = !open;
+}
+function showOutline(show) {
+  if (!outline) return;
+  outline.hidden = !show;
+  menu.setAttribute('aria-expanded', String(show));
+  body.classList.toggle('focus', !show);
+}
+function resetLayout() { showOutline(!narrow.matches); }
+if (outline) {
+  groups.forEach(group => {
+    const fold = group.querySelector('.fold');
+    setOpen(group, groups.length === 1);
+    if (fold) fold.onclick = () => setOpen(group, fold.getAttribute('aria-expanded') !== 'true');
+  });
+  menu.onclick = () => {
+    showOutline(outline.hidden);
+    if (narrow.matches && !outline.hidden) (filter || outline.querySelector('a')).focus();
+  };
+  document.addEventListener('click', event => {
+    if (!narrow.matches || outline.hidden || menu.contains(event.target)) return;
+    if (!outline.contains(event.target) || event.target.closest('a')) showOutline(false);
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || viewer.open) return;
+    if (filter && filter.value) {
+      filter.value = '';
+      filter.dispatchEvent(new Event('input'));
+    } else if (narrow.matches && !outline.hidden) {
+      showOutline(false);
+      menu.focus();
+    }
+  });
+  if (filter) filter.oninput = () => {
+    const term = filter.value.trim().toLowerCase();
+    const matches = node => node.textContent.toLowerCase().includes(term);
+    outline.classList.toggle('searching', Boolean(term));
+    groups.forEach(group => {
+      const whole = matches(group.querySelector('.group-head a'));
+      const children = all('.sub a', group);
+      children.forEach(link => {link.hidden = !whole && !matches(link);});
+      group.hidden = !whole && !children.some(link => !link.hidden);
+      setOpen(group, term ? !group.hidden : groups.length === 1 || (active && active.group === group));
+    });
+    byId('empty').hidden = groups.some(group => !group.hidden);
+  };
+  narrow.addEventListener('change', resetLayout);
+  resetLayout();
+}
+
+function update() {
+  const total = root.scrollHeight - innerHeight;
+  const progress = total > 0 ? Math.max(0, Math.min(scrollY / total, 1)) : 0;
+  byId('progress').style.transform = 'scaleX(' + progress + ')';
+  let low = 0, high = sections.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (sections[mid].heading.getBoundingClientRect().top <= 110) low = mid + 1;
+    else high = mid;
+  }
+  const current = sections[low - 1] || null;
+  if (current === active) return;
+  if (active) {
+    active.link.removeAttribute('aria-current');
+    active.group.classList.remove('active');
+  }
+  const searching = filter && filter.value.trim();
+  if (!searching && (!active || !current || active.group !== current.group)) {
+    if (active && groups.length > 1) setOpen(active.group, false);
+    if (current) setOpen(current.group, true);
+  }
+  active = current;
+  title.textContent = active ? active.heading.textContent : initialTitle;
+  if (!active) return;
+  active.link.setAttribute('aria-current', 'location');
+  active.group.classList.add('active');
+  if (!outline.hidden && !searching && !outline.matches(':hover,:focus-within') && active.link.offsetHeight) {
+    const box = active.link.getBoundingClientRect();
+    if (box.top < 70 || box.bottom > innerHeight - 20) outline.scrollTop += box.top - innerHeight / 3;
+  }
+}
+let pending = false;
+function schedule() {
+  if (pending) return;
+  pending = true;
+  requestAnimationFrame(() => { pending = false; update(); });
+}
+addEventListener('scroll', schedule, {passive:true});
+addEventListener('resize', schedule);
+addEventListener('load', schedule);
+document.addEventListener('load', schedule, true);
+byId('print').onclick = () => window.print();
+let closedDetails = [];
+addEventListener('beforeprint', () => {
+  closedDetails = all('main details:not([open])');
+  closedDetails.forEach(node => {node.open = true;});
+});
+addEventListener('afterprint', () => {
+  closedDetails.forEach(node => {node.open = false;});
+  closedDetails = [];
+});
+function theme(dark) {
+  root.dataset.theme = dark ? 'dark' : 'light';
+  byId('theme').setAttribute('aria-pressed', String(dark));
+  byId('theme').textContent = dark ? '浅色' : '深色';
+}
+try { theme(localStorage.getItem('dr-theme') === 'dark'); } catch (_) { theme(false); }
+byId('theme').onclick = () => {
+  theme(root.dataset.theme !== 'dark');
+  try { localStorage.setItem('dr-theme', root.dataset.theme); } catch (_) {}
+};
+byId('evidence').onclick = () => {
+  byId('evidence').setAttribute('aria-pressed', String(body.classList.toggle('evidence')));
+};
+
+// Keep the original link for keyboard navigation, copied URLs and script-free readers.
+const modified = event => event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button > 0;
+function preview(kind, label, node, trigger) {
+  viewer.className = kind;
+  byId('viewer-title').textContent = label;
+  zoom.hidden = kind !== 'image';
+  zoom.textContent = '原始尺寸';
+  content.replaceChildren(node);
+  zoom.onclick = () => {
+    zoom.textContent = node.classList.toggle('actual') ? '适应宽度' : '原始尺寸';
+  };
+  viewer.onclose = () => {
+    content.replaceChildren();
+    zoom.onclick = null;
+    trigger.focus({preventScroll:true});
+  };
+  viewer.showModal();
+  content.scrollTo(0, 0);
+}
+byId('close').onclick = () => viewer.close();
+viewer.onclick = event => {
+  if (event.target !== viewer) return;
+  const box = viewer.getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) viewer.close();
+};
+function cleanClone(node) {
+  const copy = node.cloneNode(true);
+  copy.removeAttribute('id');
+  copy.removeAttribute('role');
+  copy.removeAttribute('tabindex');
+  all('[id]', copy).forEach(el => el.removeAttribute('id'));
+  return copy;
+}
+function activate(node, handler) {
+  node.tabIndex = 0;
+  node.setAttribute('role', 'button');
+  node.addEventListener('click', handler);
+  node.onkeydown = event => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    handler(event);
+  };
+}
+if (canPreview) {
+  let lastCitation = null;
+  function showImage(img, trigger) {
+    const copy = cleanClone(img);
+    copy.removeAttribute('class');
+    copy.onclick = () => zoom.click();
+    preview('image', img.alt || '原图', copy, trigger);
+  }
+  document.addEventListener('click', event => {
+    const link = event.target.closest('a');
+    if (!link || modified(event)) return;
+    if (viewer.contains(link)) {
+      if (link.hash && link.getAttribute('href').startsWith('#')) viewer.close();
+      return;
+    }
+    if (link.closest('sup.cite')) {
+      const ref = byId(link.hash.slice(1));
+      if (!ref) return;
+      event.preventDefault();
+      lastCitation = link;
+      const note = document.createElement('div');
+      const copy = cleanClone(ref);
+      all('button', copy).forEach(btn => btn.remove());
+      all('a', copy).forEach(a => {
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        if (/^https?:$/.test(a.protocol) && a.textContent.trim() === a.getAttribute('href')) {
+          a.title = a.href;
+          a.textContent = '查看原文 · ' + a.hostname;
+        }
+      });
+      note.append(...copy.childNodes);
+      const jump = document.createElement('a');
+      jump.href = link.hash;
+      jump.className = 'return';
+      jump.textContent = '在文末查看这条文献';
+      note.append(jump);
+      preview('reference', link.getAttribute('aria-label'), note, link);
+      return;
+    }
+    const img = link.querySelector('img') || (link.hash.startsWith('#original-') && byId(link.hash.slice(1)));
+    if (img && (link.matches('.source-capture') || link.hash.startsWith('#original-'))) {
+      event.preventDefault();
+      showImage(img, link);
+    }
+  });
+  const firstCitations = new Map();
+  all('article sup.cite a').forEach(link => {
+    if (!firstCitations.has(link.hash)) firstCitations.set(link.hash, link);
+  });
+  all('li[id^="ref-"]').forEach(ref => {
+    const first = firstCitations.get('#' + ref.id);
+    if (!first) return;
+    const back = makeButton('返回正文', () => {
+      const source = lastCitation && lastCitation.hash === '#' + ref.id ? lastCitation : first;
+      source.focus({preventScroll:true});
+      source.scrollIntoView({block:'center'});
+    });
+    back.className = 'backref';
+    ref.append(back);
+  });
+  all('article .report-visual').forEach(figure => {
+    const plot = figure.querySelector('.viz-plot');
+    const caption = cleanClone(figure.querySelector('figcaption'));
+    all('sup', caption).forEach(node => node.remove());
+    const button = makeButton('放大图解', () => {
+      const copy = cleanClone(plot);
+      all('svg', copy).forEach(svg => {
+        svg.removeAttribute('aria-labelledby');
+        svg.setAttribute('aria-label', svg.querySelector('desc').textContent);
+      });
+      preview('diagram', caption.textContent, copy, button);
+    });
+    figure.querySelector('.viz-label').append(button);
+  });
+  all('article figure img').forEach(img => {
+    if (!img.closest('a')) activate(img, () => showImage(img, img));
+  });
+  all('article .mermaid').forEach(diagram => {
+    diagram.setAttribute('aria-label', '放大图表');
+    activate(diagram, () => preview('diagram', '图表', cleanClone(diagram), diagram));
+  });
+  all('article .table-wrap:not(.metric-table)').forEach(wrap => {
+    const button = makeButton('展开表格', () => preview('table', '表格', cleanClone(wrap), button));
+    button.className = 'expand';
+    wrap.after(button);
+  });
+}
+const visuals = all('article .report-visual');
+if (outline && visuals.length) {
+  const list = document.createElement('details');
+  list.className = 'visual-index';
+  const label = document.createElement('summary');
+  label.textContent = '按图阅读（' + visuals.length + '）';
+  list.append(label);
+  visuals.forEach((figure, i) => {
+    const a = document.createElement('a');
+    a.href = '#' + figure.id;
+    const title = cleanClone(figure.querySelector('figcaption'));
+    all('sup', title).forEach(node => node.remove());
+    a.textContent = String(i+1).padStart(2, '0') + '　' + title.textContent;
+    list.append(a);
+  });
+  outline.querySelector('.index-title').after(list);
+}
+body.classList.add('ready');
+update();})();
+</script>
+</body>
+</html>

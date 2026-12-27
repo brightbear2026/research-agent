@@ -1,0 +1,189 @@
+[
+  {
+    "schema_version": 2,
+    "chapter_id": "ch01",
+    "title": "先看路上花了多少时间",
+    "reader_question": "上次的记录能证明 6 名工程师可以在一个月内巡检完 35 个站点吗？",
+    "thesis": "试点期间，6 名工程师在一个月内完成了 24 个站点的巡检。",
+    "argument_role": "检验现有排班能否满足新增需求",
+    "sources": [
+      {
+        "source_id": "S1",
+        "title": "巡检试点月报",
+        "url": "https://github.com/brightbear2026/research-agent/blob/v3.12.0/examples/field-service/records/pilot.txt",
+        "organization": "甲地维修组",
+        "publish_date": "2026-12-01",
+        "tier": "B",
+        "independence_group": "甲地维修组"
+      },
+      {
+        "source_id": "S2",
+        "title": "巡检排班记录",
+        "url": "https://github.com/brightbear2026/research-agent/blob/v3.12.0/examples/field-service/records/peer.txt",
+        "organization": "乙地维修组",
+        "publish_date": "2026-12-01",
+        "tier": "B",
+        "independence_group": "乙地维修组"
+      }
+    ],
+    "claims": [
+      {
+        "claim_id": "C1",
+        "text": "试点期间，6 名工程师在一个月内完成了 24 个站点的巡检。",
+        "source_ids": [
+          "S1"
+        ],
+        "supporting_evidence_ids": [
+          "E1"
+        ],
+        "opposing_evidence_ids": [],
+        "confidence": "高",
+        "limitations": [
+          "当月没有记录路程、返工工时和空闲时间，无法确定每人最多能负责多少个站点。"
+        ]
+      },
+      {
+        "claim_id": "C2",
+        "text": "乙地单独记录往返时间和返工工时。",
+        "source_ids": [
+          "S2"
+        ],
+        "supporting_evidence_ids": [
+          "E2"
+        ],
+        "opposing_evidence_ids": [],
+        "confidence": "高",
+        "limitations": [
+          "仅供参考，不能直接推算甲地的巡检能力。"
+        ]
+      }
+    ],
+    "data_points": [
+      {
+        "evidence_id": "E1",
+        "claim_id": "C1",
+        "source_ids": [
+          "S1"
+        ],
+        "value": 24,
+        "unit": "个站点",
+        "stat_time": "试点月",
+        "region": "甲地",
+        "population_or_scope": "甲地维修组",
+        "definition": "完成月度巡检的站点数量",
+        "confidence": "高",
+        "limitations": [],
+        "provenance": [
+          {
+            "source_id": "S1",
+            "locator": "第 2 行",
+            "excerpt": "试点期间，6 名工程师在一个月内完成了 24 个站点的巡检。下月计划巡检 35 个站点，仍安排 6 名工程师。月报只有出勤人数和完工数量。",
+            "access_date": "2026-12-27"
+          }
+        ]
+      },
+      {
+        "evidence_id": "E2",
+        "claim_id": "C2",
+        "source_ids": [
+          "S2"
+        ],
+        "value": 18,
+        "unit": "个站点",
+        "stat_time": "试点月",
+        "region": "乙地",
+        "population_or_scope": "乙地维修组",
+        "definition": "完成月度巡检的站点数量",
+        "confidence": "中高",
+        "limitations": [],
+        "provenance": [
+          {
+            "source_id": "S2",
+            "locator": "第 2 行",
+            "excerpt": "乙地维修组按路线安排巡检，单列往返时间和返工工时。该月巡检了 18 个站点。",
+            "access_date": "2026-12-27"
+          }
+        ]
+      }
+    ],
+    "screenshots": [],
+    "controversies": [],
+    "gaps": [],
+    "chapter_conclusion": {
+      "claim_id": "C1",
+      "judgment": "试点期间，6 名工程师在一个月内完成了 24 个站点的巡检。",
+      "supporting_evidence_ids": [
+        "E1"
+      ],
+      "opposing_evidence_ids": [],
+      "conditions": "仅限模拟试点",
+      "time_range": "试点月",
+      "confidence": "高",
+      "limitations": [
+        "当月没有记录路程、返工工时和空闲时间，无法确定每人最多能负责多少个站点。"
+      ],
+      "decision_implication": "只凭这份月报，不能向客户承诺下个月一定能巡检完所有站点。"
+    },
+    "research_questions": [
+      {
+        "question_id": "Q1",
+        "question": "上次的记录能证明 6 名工程师可以在一个月内巡检完 35 个站点吗？",
+        "priority": "P0",
+        "status": "partial",
+        "answer": "试点期间，6 名工程师在一个月内完成了 24 个站点的巡检。",
+        "evidence_ids": [
+          "E1",
+          "E2"
+        ],
+        "gap_reason": "当月没有记录路程、返工工时和空闲时间，无法确定每人最多能负责多少个站点。",
+        "decision_impact": "只凭这份月报，不能向客户承诺下个月一定能巡检完所有站点。",
+        "decision_response": {
+          "inference": {
+            "text": "试点只记录了完成量，不能由此推断工程师已经满负荷工作。",
+            "source_id": "S1",
+            "evidence_id": "E1"
+          },
+          "benchmark": {
+            "text": "乙地维修组按路线排班，单独记录往返时间和返工工时。",
+            "source_id": "S2",
+            "evidence_id": "E2"
+          },
+          "capacity": {
+            "target": 35,
+            "per_person": 4,
+            "available": 6,
+            "unit": "个站点"
+          },
+          "proposal": "排班负责人先为现有团队安排试点中已跑过的路线，对新增站点按距离分组试跑，再向客户确认日期。",
+          "alternative": "如果交付日期不能改，先预留其他班组的支援时间，试跑后再确定实际借调人数。",
+          "verify": "由班组长抽取远近不同的路线，分别记录路程、现场作业和返工时间，并核对下月可用工时。",
+          "change_if": "如果现有团队按实测工时能排完全部站点并留出返工时间，就取消借调。否则按路线拆分任务，落实支援或协商分批完成。"
+        }
+      }
+    ],
+    "search_log": [
+      {
+        "question_id": "Q1",
+        "route": "direct",
+        "query": "甲地试点月报 每月完工量 人员工时",
+        "intent": "support",
+        "outcome": "new_evidence",
+        "source_ids": [
+          "S1"
+        ],
+        "reason": "模拟月报只有完成量。"
+      },
+      {
+        "question_id": "Q1",
+        "route": "peer",
+        "query": "乙地维修组 路线排班 返工工时",
+        "intent": "counter",
+        "outcome": "new_evidence",
+        "source_ids": [
+          "S2"
+        ],
+        "reason": "模拟记录提供了核对方法，路线不同，不能直接套用乙地的完成量。"
+      }
+    ]
+  }
+]

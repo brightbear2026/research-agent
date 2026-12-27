@@ -51,7 +51,7 @@
 
 </details>
 
-## 五份材料里有四份超过 90%，为什么还要暂缓扩围？
+## 五份材料里有四份超过 90%，为什么还不能推广自动派单？
 
 同一试点的五份模拟材料给出了 92%、92%、86%、96% 和 94%。第二份转载第一份，第四份只算已结单工单，第五份统计的是上个月。剩下的服务台和设备班组，对“复机时间”各有一套记录。
 
@@ -65,6 +65,14 @@
 [![维修试点的 90% 门槛。五份记录中，一份同源、两份范围不同，剩下的 86% 和 92% 得出相反判断](docs/images/threshold.png)](examples/source-check/report/research_report.html?raw=true)
 
 </details>
+
+## 上月巡检了 24 个站点，下月能承诺 35 个吗？
+
+6 名工程师上月完成了 24 个站点。月报没写路上花了多久，也没写还有多少空闲时间。按人均 4、5、6 个站点分别测算，至少需要 9、7、6 人。三种情况只有最后一种不用借调，接下来应核对哪些记录就很清楚了。
+
+[读模拟案例](examples/field-service/report/research_report.md) · [下载带图表的 HTML](examples/field-service/report/research_report.html?raw=true) · [缺少数据时如何继续研究](references/discovery.md)
+
+已准备好环境的读者可以用 `uv run python tools/discovery.py --root examples/field-service` 查看需要核实的假设。换成自己的课题目录也能只读检查，不修改历史报告。
 
 ## 快速开始
 

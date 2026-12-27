@@ -74,6 +74,8 @@ uv run python tools/check_env.py
 
 保留 `cross_source_review`，按 `references/source_comparison.md` 检查转载、分歧和关键来源。有数值验收标准时在大纲登记 `decision_rule`，综合时填写 `measure` 或 `context_only`。可比读数跨越门槛时保留未决。
 
+新课题保留 `discovery_review`。分章后按 `references/discovery.md` 运行 `uv run python tools/discovery.py --root <课题目录> --drafts`。核心问题没有实质答案时，即使原缺口清单优先级较低，也先换来源补查。交付前区分已知、推断、对标和建议，说明人手等限制及验证条件。
+
 ## 4. 交付前
 
 按 `.claude/commands/deep-research.md` 的「阶段六 · 交付」跑完严格 QC（`uv run python tools/qc.py ... --strict`），向用户报告报告位置、`workflow_status` 与核心检查结果、advisory 债务和仍未验证的部分。最终报告在 `<work>/projects/<slug>/report/research_report.html`（以及 `.md`）。

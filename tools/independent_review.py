@@ -9,11 +9,12 @@ import json
 from pathlib import Path
 
 if __package__:
-    from . import analysis_review, claim_support, semantic_review, source_comparison
+    from . import analysis_review, claim_support, discovery, semantic_review, source_comparison
     from .source_identity import canonical_url_key
 else:
     import analysis_review
     import claim_support
+    import discovery
     import semantic_review
     import source_comparison
     from source_identity import canonical_url_key
@@ -59,10 +60,12 @@ def _text(value):
     return isinstance(value, str) and value.strip() not in {"", "-", "待填", "待核", "TODO"}
 
 
-def packet(root, *, require_questions=True):
+def packet(root, *, require_questions=True, scan_only=False):
     digest = hashlib.sha256()
     data = {}
     for name in INPUTS:
+        if scan_only and name not in ("data/chapter_meta.json", "data/citations.csv"):
+            continue
         path = local(root, name)
         if not path.is_file() and name in ("data/analysis_review.json", "data/glossary.md"):
             continue
@@ -98,6 +101,8 @@ def packet(root, *, require_questions=True):
                 "question": q["question"], "answer": q.get("answer"), "status": q["status"],
                 "gap": q.get("gap_reason"), "impact": q.get("decision_impact"), "sources": pins,
             }
+            if "decision_response" in q:
+                questions[key]["decision_response"] = q["decision_response"]
     if require_questions and not questions:
         raise ValueError("未登记 P0 必答题")
     return digest.hexdigest(), questions
@@ -108,7 +113,7 @@ def _snapshot(root, brief, *, questions=None, decision=None):
     if decision:
         questions = {}
     elif questions is None:
-        _, questions = packet(root, require_questions=False)
+        _, questions = packet(root, require_questions=False, scan_only=True)
     chapters = json.loads(local(root, "data/chapter_meta.json").read_text(encoding="utf-8-sig"))
     with local(root, "data/citations.csv").open(encoding="utf-8-sig", newline="") as f:
         citations = list(csv.DictReader(f))
@@ -149,7 +154,7 @@ def prepare(root):
     return result
 
 
-def evaluate(root, brief, state, depth):
+def evaluate(root, brief, state, depth, *, body=None):
     """Return a scorecard section. A missing or unresolved required review fails strict QC."""
     result = {"mode": "not_required", "errors": [], "warnings": [], "follow_up": []}
     errors = result["errors"]
@@ -170,6 +175,24 @@ def evaluate(root, brief, state, depth):
         required = rule == "always" or (rule == "standard" and depth != "快速")
         if evidence and brief.get("analysis_plan"):
             required = True
+        if discovery.policy(brief, state) and brief.get("p0_questions"):
+            chapters = json.loads(local(root, "data/chapter_meta.json").read_text(encoding="utf-8-sig"))
+            with local(root, "data/citations.csv").open(encoding="utf-8-sig", newline="") as stream:
+                discoveries = discovery.inspect(chapters, list(csv.DictReader(stream)), brief["p0_questions"])
+            result["signals"] = discoveries["signals"]
+            result["follow_up"].extend(discoveries["follow_up"])
+            errors.extend(f"{x['question']} {x['reason']}" for x in discoveries["follow_up"])
+            for signal in discoveries["signals"]:
+                target = signal.get("question") or "、".join(signal["evidence"])
+                result["warnings"].append(f"{target} {signal['check']}")
+            if discoveries["blocks"]:
+                required = True
+                if body is None:
+                    body = local(root, "report/research_report.md").read_text(encoding="utf-8")
+                visible = analysis_review._paragraphs(body)
+                for key, block in discoveries["blocks"].items():
+                    if body.count(block) != 1 or not analysis_review._paragraphs(block) <= visible:
+                        errors.append(f"{key} 正文的决策说明被删改、隐藏或重复，请回到章节记录重新组装")
         if not path.exists() and not required:
             return result
         result["mode"] = "pending"

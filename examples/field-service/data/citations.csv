@@ -1,0 +1,4 @@
+id,type,author_org,title,url,page_or_location,tier
+1,模拟材料,甲地维修组,巡检试点月报,https://github.com/brightbear2026/research-agent/blob/v3.12.0/examples/field-service/records/pilot.txt,第 2 行,B
+2,模拟材料,乙地维修组,巡检排班记录,https://github.com/brightbear2026/research-agent/blob/v3.12.0/examples/field-service/records/peer.txt,第 2 行,B
+3,模拟材料,教学案例,人数测算假设,https://github.com/brightbear2026/research-agent/blob/v3.12.0/examples/field-service/records/scenario.txt,第 2 行,B

@@ -8,6 +8,8 @@ tools: Read, Edit, Grep, Glob, WebFetch
 
 按 `references/source_comparison.md` 检查实际口径、转载链、反证和关键来源。`basis` 覆盖 `must_review`，排除 `excluded_from_decision`，仍要核实被排除材料的原文和原因。
 
+依照 `references/discovery.md` 对照决策说明与原问题。检查访问受限的原因、推断依据、其他机构与研究对象的区别、假设和现实数据的区别。需要补查的事项填 `needs_research`。缺少原始依据时不得写成已证实。
+
 若登记了机制或根因，核对 `data/analysis_review.json` 中每条过程记录的原文。检查自述是否被当成实测、两组对象是否可比、时间顺序是否被误当因果。对照其他解释，确认正文未把未决判断改成定论。
 
 1. 先读必答题和材料，独立写下证据允许的判断范围，再看本稿答案、综合摘要和建议。核对正文、表格与图注的同一指标。

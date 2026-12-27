@@ -1,0 +1,13 @@
+{
+  "p0_questions": {
+    "ch01": [
+      "Q1"
+    ]
+  },
+  "analysis_plan": {},
+  "review_policy": "standard",
+  "evidence_policy": "per_claim",
+  "semantic_review": true,
+  "cross_source_review": true,
+  "discovery_review": true
+}
