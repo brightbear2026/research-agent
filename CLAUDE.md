@@ -11,6 +11,8 @@
 
 新课题保留交付约定的 `review_policy`、`evidence_policy` 和 `semantic_review`。复核时逐项查证语义提示，填写 `decisions` 的观察依据和推理边界。分析观察注明 `kind`。有分析问题的快速档也要逐项填写 `support`。有答案的 P0 题须在章节元数据中关联可定位的原始证据。标准和深度档按[评审与定向补研](references/independent_review.md)在编辑完成后生成、填写并核验评审表。交付时说明独立评审或自审、核对范围和仍未解决的问题。
 
+保留新课题的 `cross_source_review`。登记分析问题时查找反证，识别同源材料。涉及数值验收时先按[跨来源复核](references/source_comparison.md)登记 `decision_rule`，再逐条核对读数和排除理由。证据不足时保留未决并写清下一步要核实什么。
+
 ## 中文术语与翻译
 
 所有入口在启动和分章前读取 [中文术语约定](references/terminology.md)。先核对行业中文用法和原文语境，分章前由主笔填写本课题 `data/glossary.md`，保留 `sources/delivery_brief.json` 的 `glossary_required`。同一概念固定一个正文名称，不同义项分行。优先采用读者熟悉的说法。专业英文更易理解时保留原词，按需在首次出现时解释用途。模型用量、上下文和计费用小写 token，身份认证场景另按原意选词。缩写首次出现照顾目标读者，业务动作写清谁负责什么。产品名、原话和代码按原文保留。不要把其他课题的译法自动带入本次研究。

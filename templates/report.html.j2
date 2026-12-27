@@ -7,6 +7,8 @@
 <title>{{ meta.title or '研究报告' }}</title>
 <style>
 {% include 'report-reader.css' %}
+{% set has_threshold = 'class="table-wrap threshold-table"' in body_html %}
+{% if has_threshold %}{% include 'threshold.css' %}{% endif %}
 {% set has_relationships = 'class="relation-map"' in body_html %}
 {% if has_relationships %}{% include 'relationship.css' %}{% endif %}
 </style>
@@ -92,6 +94,7 @@ if(window.mermaid) mermaid.initialize({startOnLoad:true,securityLevel:'strict',t
     return button;
   };
   {% include 'report-reader.js' %}
+{% if has_threshold %}{% include 'threshold.js' %}{% endif %}
 {% if has_relationships %}{% include 'relationship.js' %}{% endif %}
 })();
 </script>

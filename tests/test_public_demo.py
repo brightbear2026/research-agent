@@ -140,6 +140,8 @@ def capture_demo(folder: Path):
                 section.screenshot(path=folder / (name + ".png"), animations="disabled")
             from tests.test_relationship_visuals import check_reader
             check_reader(browser, folder)
+            from tests.test_source_comparison import check_threshold
+            check_threshold(browser, folder)
             assert not errors, errors
         finally:
             browser.close()

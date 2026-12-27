@@ -1,0 +1,102 @@
+{
+  "D1": {
+    "preferred": null,
+    "judgment": "暂缓扩围。服务台和设备台账对同一批工单给出了相反的达标判断。先查清哪些工单的复机时间不同，再决定是否扩大试点。",
+    "comparison": "两份台账的月份和分母一致，记录复机的时点却有差别。服务台看人工回填的恢复时间，设备班组看产线恢复运行的时间。还需确认验收时以哪个事件为准。",
+    "gap": "没有工单号与设备事件的对应清单，无法确定哪些记录跨过了四小时界线。",
+    "action": "让服务台和设备班组按工单号对齐记录，优先核对报障后接近四小时的工单，并保留尚未结单的记录。",
+    "change_if": "按同一复机定义复算后，若两份独立记录均达到约定门槛，再启动扩围评估。",
+    "observations": [
+      {
+        "chapter": "ch01",
+        "evidence": "E1",
+        "source": "S1",
+        "finding": "服务台记录的2026年6月四小时内复机率为 92%。",
+        "kind": "fact",
+        "measure": {
+          "indicator": "四小时内复机率",
+          "scope": "甲厂一号线",
+          "period": "2026年6月",
+          "basis": "分母为当月全部报障工单",
+          "value": "92%"
+        },
+        "effects": {
+          "H1": "+",
+          "H2": "-"
+        }
+      },
+      {
+        "chapter": "ch01",
+        "evidence": "E2",
+        "source": "S2",
+        "finding": "运营简报记录的2026年6月四小时内复机率为 92%。",
+        "kind": "reported",
+        "measure": {
+          "indicator": "四小时内复机率",
+          "scope": "甲厂一号线",
+          "period": "2026年6月",
+          "basis": "分母为当月全部报障工单",
+          "value": "92%"
+        },
+        "effects": {
+          "H1": "+",
+          "H2": "-"
+        }
+      },
+      {
+        "chapter": "ch02",
+        "evidence": "E3",
+        "source": "S3",
+        "finding": "设备班组记录的2026年6月四小时内复机率为 86%。",
+        "kind": "fact",
+        "measure": {
+          "indicator": "四小时内复机率",
+          "scope": "甲厂一号线",
+          "period": "2026年6月",
+          "basis": "分母为当月全部报障工单",
+          "value": "86%"
+        },
+        "effects": {
+          "H1": "-",
+          "H2": "+"
+        }
+      },
+      {
+        "chapter": "ch02",
+        "evidence": "E4",
+        "source": "S4",
+        "finding": "服务商记录的2026年6月四小时内复机率为 96%。",
+        "kind": "reported",
+        "measure": {
+          "indicator": "四小时内复机率",
+          "scope": "甲厂一号线",
+          "period": "2026年6月",
+          "basis": "分母为当月已结单工单",
+          "value": "96%"
+        },
+        "effects": {
+          "H1": "?",
+          "H2": "?"
+        }
+      },
+      {
+        "chapter": "ch02",
+        "evidence": "E5",
+        "source": "S5",
+        "finding": "设备班组记录的2026年5月四小时内复机率为 94%。",
+        "kind": "fact",
+        "measure": {
+          "indicator": "四小时内复机率",
+          "scope": "甲厂一号线",
+          "period": "2026年5月",
+          "basis": "分母为当月全部报障工单",
+          "value": "94%"
+        },
+        "effects": {
+          "H1": "?",
+          "H2": "?"
+        }
+      }
+    ]
+  }
+}

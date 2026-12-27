@@ -1,0 +1,29 @@
+{
+  "analysis_plan": {
+    "D1": {
+      "question": "按试点约定，现在可以把自动派单推广到其他产线吗？",
+      "decision_rule": {
+        "indicator": "四小时内复机率",
+        "scope": "甲厂一号线",
+        "period": "2026年6月",
+        "basis": "分母为当月全部报障工单",
+        "direction": "at_least",
+        "threshold": "90%"
+      },
+      "hypotheses": {
+        "H1": {
+          "claim": "试点达到扩围门槛。",
+          "prediction": "按报障和复机时间逐单复算，四小时内复机率达到约定值。"
+        },
+        "H2": {
+          "claim": "试点尚未达到扩围门槛。",
+          "prediction": "逐单核对后，超过四小时才复机的工单仍多于允许的数量。"
+        }
+      }
+    }
+  },
+  "review_policy": "standard",
+  "evidence_policy": "per_claim",
+  "semantic_review": true,
+  "cross_source_review": true
+}

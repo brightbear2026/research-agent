@@ -145,10 +145,27 @@ def signals(clause, excerpt, figure=None):
 
 
 def decisions(entries):
-    return {did: {"judgment": entry["judgment"], "action": entry["action"],
-                  "observations": [f"{did}/{i}" for i, fact in enumerate(entry["facts"], 1)
-                                   if fact.get("kind") not in ("hypothesis", "inference")]}
-            for did, entry in entries.items()}
+    result = {}
+    for did, entry in entries.items():
+        ctx = {"judgment": entry["judgment"], "action": entry["action"],
+               "observations": [f"{did}/{i}" for i, fact in enumerate(entry["facts"], 1)
+                                if fact.get("kind") not in ("hypothesis", "inference")]}
+        if "cross_source" in entry:
+            review = entry["cross_source"]
+            needed = set()
+            for t in review["tensions"]:
+                needed.update(t["support"] + t["against"])
+            for dependency in review["pivotal"]:
+                needed.update(dependency["indexes"])
+            if "decision" in review:
+                eligible = [r["index"] for r in review["decision"]["readings"] if not r["excluded"]]
+                needed.update(eligible)
+                usable = [f"{did}/{i+1}" for i in eligible]
+                ctx["excluded_from_decision"] = [key for key in ctx["observations"] if key not in usable]
+                ctx["observations"] = usable
+            ctx.update(cross_source=review, must_review=[f"{did}/{i+1}" for i in sorted(needed)])
+        result[did] = ctx
+    return result
 
 
 def _alerts(key, clause, excerpt, figure=None, source_index=None):
@@ -247,6 +264,9 @@ def validate(form, records, contexts, bindings, result, has_text):
                 or len(set(basis)) != len(basis) or (not basis and ctx["observations"])):
             errors.append(f"{did} basis 须指向本题中实际使用的观察记录")
             continue
+        missing = set(ctx.get("must_review", ())) - set(basis)
+        if missing:
+            errors.append(f"{did} 请在 basis 核对分歧、关键证据及门槛读数，尚缺 " + "、".join(sorted(missing)))
         if (row.get("verdict") != "bounded" or not all(has_text(row.get(k)) for k in ("reason", "limit"))
                 or row["reason"].strip() == row["limit"].strip()):
             errors.append(f"{did} 请分别说明推理依据和不能据此作出的判断")

@@ -9,12 +9,13 @@ import json
 from pathlib import Path
 
 if __package__:
-    from . import analysis_review, claim_support, semantic_review
+    from . import analysis_review, claim_support, semantic_review, source_comparison
     from .source_identity import canonical_url_key
 else:
     import analysis_review
     import claim_support
     import semantic_review
+    import source_comparison
     from source_identity import canonical_url_key
 
 
@@ -162,6 +163,9 @@ def evaluate(root, brief, state, depth):
         semantic = semantic_policy(brief)
         if state.get("outline_semantic_review", semantic) is not semantic:
             raise ValueError("语义复核要求与大纲阶段不一致")
+        cross = source_comparison.policy(brief)
+        if state.get("outline_cross_source_review", cross) is not cross:
+            raise ValueError("跨来源复核要求与大纲阶段不一致")
         path = local(root, FILE)
         required = rule == "always" or (rule == "standard" and depth != "快速")
         if evidence and brief.get("analysis_plan"):

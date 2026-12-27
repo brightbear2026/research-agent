@@ -44,6 +44,19 @@ In a [simulated maintenance case](examples/service-delivery/report/research_repo
 
 </details>
 
+## Four of five reports clear 90%. Why wait?
+
+In the simulated pilot, one report repeats the service desk figure, one excludes open tickets and one covers the previous month. The two remaining records give 92% and 86%. The team needs to reconcile the recovery timestamps before expanding the pilot.
+
+Open the [offline HTML](examples/source-check/report/research_report.html?raw=true) and move the threshold from 90% to 86%, then to 93%. The original recommendation stays visible. [Read the example](examples/source-check/report/research_report.md) · [Inspect the records](examples/source-check/records) · [Set a decision rule](references/source_comparison.md)
+
+<details>
+<summary>See the source comparison and interactive threshold</summary>
+
+[![The two comparable readings, 86% and 92%, fall on opposite sides of the 90% threshold](docs/images/threshold.png)](examples/source-check/report/research_report.html?raw=true)
+
+</details>
+
 ## Run a research project
 
 You need Git, [uv](https://docs.astral.sh/uv/), Python 3.13+ and an agent with web search, file access and command execution. Your agent supplies the model and search services. Their usage limits and charges apply.
