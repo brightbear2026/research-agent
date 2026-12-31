@@ -1,136 +1,66 @@
 # research-agent
 
-**Research reports with a visible trail from the decision to the source.**
+**Create illustrated research reports with traceable sources in Claude Code, Codex or Hermes.**
 
-[中文](README.md) · [Latest release](https://github.com/brightbear2026/research-agent/releases/latest) · [Read the sample](examples/helpdesk/report/research_report.md) · [Download the interactive report](examples/helpdesk/report/research_report.html?raw=true) · [CI](https://github.com/brightbear2026/research-agent/actions/workflows/ci.yml)
+Describe your topic, audience and intended use. Your agent searches for material, cross-checks evidence and prepares charts for industry research, company comparisons and technical assessments. You get a **shareable HTML report** and an **editable Markdown version**.
 
-**What's new in 4.2.0** — If dispatch is six minutes faster, how much sooner is equipment back in service? Dispatch time alone cannot answer that question. Researchers check their interpretation before searching, map every question to the outline and compare the opening answers with the original request. Reviewers check what the evidence supports and explain what remains unknown. Earlier studies retain their original checks. [Workflow examples](references/synthesis.md)
+[Latest release](https://github.com/brightbear2026/research-agent/releases/latest) · [Download HTML sample](examples/helpdesk/report/research_report.html?raw=true) · [Read Markdown online](examples/helpdesk/report/research_report.md) · [Quick start](#quick-start) · [中文](README.md)
 
-**Try it with your model.** Give it the [simulated account review](examples/account-review/question.md) using only the four supplied records. Does it address both the proposed minimum 10% turnover next year and the allocation of 120 executive hours per quarter? [Share a redacted example](https://github.com/brightbear2026/research-agent/issues/new?template=report-feedback.md) if it misses a question, substitutes a metric or produces an unclear chart.
+[![Report overview with chapter navigation, a summary, key metrics and supporting evidence](docs/images/report.png)](examples/helpdesk/report/research_report.html?raw=true)
 
-New projects include a [source review](references/independent_review.md) before delivery. Reviewers check priority answers against the original material, record alternative explanations and specify what would change the decision. The review form lists each figure and clause separately. Use `uv run python tools/independent_review.py --root projects/my-topic --scan` to see which figures and dates are missing from cited excerpts. Try `uv run python tools/independent_review.py --demo` offline. The same figure can refer to hours saved or staff reductions. For new projects, reviewers check flagged statements against their selected passages, then link decisions to observations and explain what the evidence cannot establish. The review flags changes to named organizations and checks for switches between totals and per-unit averages. These rules flag common discrepancies and leave the final interpretation to a reviewer. Analysis passages distinguish facts, attributed statements, interpretations and untested hypotheses. Solo authors disclose self-review. Automated checks flag some changes to meaning during editing.
+*These screenshots show public Chinese-language samples built from simulated data. Download the HTML file and open it in your browser. No installation is required to read it.*
 
-Open this repository in Claude Code, Codex or Hermes. Your agent finds sources, compares explanations and writes the report. The Python tools assemble chapters, check citations and generate Markdown, interactive HTML and an evidence matrix. The default report language is Chinese.
+## Research reports
 
-## Try the reader without installing anything
+- **Start with the findings.** The summary addresses each question, defines the metrics and explains what the evidence leaves unresolved.
+- **Explore the report.** Jump to a chapter or figure, open a citation in place or expand a chart’s data table. The reader supports dark mode, mobile screens and printing.
+- **Review the evidence.** Researchers check for repeated sources and seek counterexamples. The [evidence matrix](examples/helpdesk/evidence/evidence_matrix.csv), source list and open questions are available for review.
 
-If an AI support system closes 72% of tickets automatically, how much staff time does it save? In this [simulated example](examples/helpdesk/README.md), 90 tickets reopen. Rework and quality checks reduce the saving to 10%. The data cannot tell us how many people need to cover the busiest shift.
+## Charts and diagrams
 
-[![Report showing three metrics with different denominators](docs/images/report.png)](examples/helpdesk/report/research_report.md)
+**Quantitative analysis.** Waterfalls break down the change in a total. Flow diagrams trace quantities across stages. Trend and comparison charts use consistent measures. Each figure leads with its finding.
 
-Open the [HTML file](examples/helpdesk/report/research_report.html) on GitHub, click **Download raw file**, then open the saved file in a browser. Click the superscript `2` next to the 10% row to check [the original timesheet](examples/helpdesk/data/hours.csv). Press Escape to return to the same paragraph.
+[![Dark-mode chapter with a waterfall chart showing how each activity changes total staff hours](docs/images/chapter.png)](examples/helpdesk/report/research_report.md)
 
-[![An inline citation opens the source without leaving the report](docs/images/citation.png)](examples/helpdesk/data/hours.csv)
+**System architecture.** Separate layers show component responsibilities. Line styles distinguish configuration from operational data. A sequence diagram follows a request across the same systems.
 
-**Read by figure.** The HTML outline links to a flow diagram of reopened tickets, a waterfall chart of hours saved and spent, and a decision tree for changing shifts. Enlarge a figure, inspect its source table or follow the citation. [Authoring guide](references/report_visuals.md) also covers bar charts and annual trends.
+[![Architecture diagram with separate control and data planes for a maintenance dispatch system](docs/images/architecture.png)](examples/service-delivery/report/research_report.html?raw=true)
 
-[![Flow chart showing 90 reopened tickets joining 280 direct handoffs](docs/images/flow.png)](examples/helpdesk/report/research_report.html?raw=true)
+**Causal analysis.** Distinct lines show links supported by a controlled comparison, observed associations and hypotheses that still need testing.
 
-<details>
-<summary>View the waterfall chart and the staffing decision tree</summary>
+[![Causal diagram distinguishing supported, observed and hypothetical links](docs/images/causal.png)](examples/service-delivery/report/research_report.md)
 
-[![Chapter two in dark mode with a breakdown of the 10-hour saving](docs/images/chapter.png)](examples/helpdesk/report/research_report.md)
+[Flow](docs/images/flow.png) · [Supply chain](docs/images/supply.png) · [Sequence](docs/images/sequence-focus.png) · [Decision tree](docs/images/decision.png) · [Download the technical report](examples/service-delivery/report/research_report.html?raw=true) · [Editable diagrams](references/local_tools.md)
 
-[![Checks required before trying a new staffing schedule](docs/images/decision.png)](examples/helpdesk/report/research_report.html?raw=true)
+## Quick start
 
-</details>
-
-[Can the evening shift spare one person?](examples/helpdesk/report/explanation.md) The [interactive example](examples/helpdesk/report/explanation.html?raw=true) uses the same simulated data. It follows the work from automatic closure through reopening and review, then shows which missing records could change the scheduling decision.
-
-## Does faster dispatch reduce downtime?
-
-In a [simulated maintenance case](examples/service-delivery/report/research_report.md), dispatch takes six fewer minutes. The [offline HTML report](examples/service-delivery/report/research_report.html?raw=true) maps suppliers and system boundaries, then traces seven messages across five roles. Step through the sequence to see why a ticket can be accepted while a part is unavailable. The final diagram distinguishes controlled comparisons, observed associations and untested explanations.
-
-<details>
-<summary>View the inventory response at step four</summary>
-
-[![The highlighted response says the part is unavailable](docs/images/sequence-focus.png)](examples/service-delivery/report/research_report.html?raw=true)
-
-</details>
-
-## Four of five reports clear 90%. Why wait?
-
-In the simulated pilot, one report repeats the service desk figure, one excludes open tickets and one covers the previous month. The two remaining records give 92% and 86%. The team needs to reconcile the recovery timestamps before expanding the pilot.
-
-Reports show the table, decision and sensitivity interval without requiring interaction. The [offline teaching example](examples/source-check/report/research_report.html?raw=true) opts into an additional slider using YAML `threshold_lab: true` for readers who request a what-if exercise. [Read the example](examples/source-check/report/research_report.md) · [Inspect the records](examples/source-check/records) · [Set a decision rule](references/source_comparison.md)
-
-<details>
-<summary>See the source comparison and interactive threshold</summary>
-
-[![The two comparable readings, 86% and 92%, fall on opposite sides of the 90% threshold](docs/images/threshold.png)](examples/source-check/report/research_report.html?raw=true)
-
-</details>
-
-## Can six engineers cover 35 sites next month?
-
-Last month the team visited 24 sites. The log omits travel time and spare hours. At four, five or six sites per engineer, the team would need nine, seven or six people respectively. [The simulated report](examples/field-service/report/research_report.md) separates those assumptions from the observed workload and explains how to check them.
-
-[Offline HTML with chart](examples/field-service/report/research_report.html?raw=true) · [Handling incomplete evidence](references/discovery.md)
-
-Try `uv run python tools/discovery.py --root examples/field-service` for an offline, read-only check. For chapter drafts, add `--drafts`. The research agent follows up using its own available sources.
-
-## Run a research project
-
-You need Git, [uv](https://docs.astral.sh/uv/), Python 3.13+ and an agent with web search, file access and command execution. Your agent supplies the model and search services. Their usage limits and charges apply.
+Install [uv](https://docs.astral.sh/uv/) and Python 3.13 or later. Unzip the release or clone the repository. Run these commands at the project root.
 
 ```bash
-git clone https://github.com/brightbear2026/research-agent.git
-cd research-agent
 uv sync --locked
 uv run python tools/check_env.py --offline
-uv run python tools/export_diagrams.py --root examples/service-delivery deliverables/demo-figures
 ```
 
-The demo exports four editable draw.io pages, D2 source files and a citation index to a new directory. Add `--render` for SVG and PNG with a local D2 installation. See [local tools](references/local_tools.md) for shared diagram definitions and searching saved sources.
+Open the whole project in an agent with web search, file access and command execution. Enter your research request in the agent chat.
 
-For web screenshots, custom HTML diagram captures and interactive browser tests, also run
-
-```bash
-uv run playwright install chromium
-uv run python tools/check_env.py
-```
-
-Open the **whole repository** and use one of the following prompts in the agent chat.
-
-| Host | Example |
+| Tool | Start a study |
 | --- | --- |
-| Claude Code | `/deep-research How should a support team measure AI-assisted labor savings? Compare closure, rework and total hours. mode=regular` |
-| Codex / ChatGPT Work with workspace skills | `Use $deep-research-work to assess how support teams should measure AI-assisted labor savings. mode=regular` |
-| Hermes or another compatible host | Load [SKILL.md](SKILL.md) from the repository root. Keep the accompanying tools, templates and references. |
+| Claude Code | Prefix your request with `/deep-research`. |
+| Codex / ChatGPT Work | Use `$deep-research-work` in a workspace that supports project skills. |
+| Hermes | Load [SKILL.md](SKILL.md) from the project root and enter your request. |
 
-Use `mode=plan` for a preliminary survey and outline, `mode=regular` for three review checkpoints or `mode=execution` for continuous work subject to host permissions. Choose `depth=快速`, `depth=标准` (default) or `depth=深度` for stronger verification. New studies follow [adaptive research](references/adaptive.md). The lead model may revisit the plan while preserving the original decision, scope and evidence requirements. See the [simulated account review](examples/account-review/report.html?raw=true) and [three-way evaluation protocol](references/blind_trial.md).
-
-Reports are written to `projects/<topic>/report/research_report.html` and `research_report.md`. Inspect `data/citations.csv`, `evidence/evidence_matrix.csv`, `evidence/research_gaps.md` and `data/qc_debt.json` before using a conclusion. Automated checks cover evidence links and editing drift. A reviewer still needs to evaluate interpretation, recency and sample quality.
-
-To distribute a single file, replace `my-topic` with your project folder. Convert remote images and Mermaid diagrams to local static images first.
-
-```bash
-uv run python tools/export_report.py projects/my-topic deliverables/my-topic.html
+```text
+Compare permission management across major AI agent platforms for an enterprise CTO.
+Use official documentation and public deployments. Include an architecture diagram,
+a feature comparison and recommendations for choosing a platform.
 ```
 
-Research starts independently by default. Local report indexing and topic tracking are opt-in. Git ignores research projects, exported reports and local watches. Review sensitive data before sharing or passing it to external services.
+Open `projects/<topic>/report/research_report.html` to read the report. Edit `research_report.md` in the same folder. For live browser captures, run `uv run playwright install chromium` followed by `uv run python tools/check_env.py`.
 
-Chinese reports keep familiar English terms such as `token` for model usage and billing. For Chinese reports, use the [project glossary](references/terminology.md) to agree on terms by meaning. Run `uv run python tools/terminology.py --root projects/my-topic` for a read-only check. Add `--drafts` to review chapters before assembly.
+## Further reading
 
-Before drafting, try `uv run python tools/terminology.py --root projects/my-topic --suggest "AI 智能体" --suggest 安全运营`. Five domains offer 37 suggestions. Only `--personal` with `--suggest` reads a local `glossary.local.md`. The project glossary takes precedence. Editorial hints are advisory and never rewrite reports.
+[User guide in Chinese](docs/guide.md) · [Research planning](references/adaptive.md) · [Question review](references/synthesis.md) · [Terminology](references/terminology.md) · [Visuals](references/report_visuals.md) · [Source review](references/independent_review.md)
 
-For questions about mechanisms or root causes, register a [focus in the outline](references/analysis_review.md). A timeline or a vendor statement alone cannot justify choosing a cause. Authors must show the records, alternatives and a way to test their account. Reviewers still check the underlying sources.
+Each study has its own directory. Git ignores `projects/` and `deliverables/` by default. Check what you can share before sending material to external models or search services. Verify important conclusions against the original sources.
 
-## Check what the reader actually asked
-
-Before research, record the original questions and your interpretation in the project brief. Keep the requested population, outcome and period separate from easier questions. For instance, a cache hit rate alone cannot establish a change in response time. The [worked example](references/synthesis.md) shows how to map each question to its chapter evidence. Run the first command before research and after outlining, and the second after assembly and editing.
-
-```bash
-uv run python tools/independent_review.py --root projects/my-topic --understanding
-uv run python tools/independent_review.py --root projects/my-topic --editorial
-```
-
-## Compare real reports
-
-[Paired review](references/field_trial.md) presents the same decision from two accepted reports in a randomized order. Reviewers quote both passages and compare subject expertise, reasoning, Chinese readability and usefulness for the decision. The evidence audit separates original sources from archived excerpts. The result page groups edited passages, reconstructed samples, historical pairs and independent runs separately. Use `uv run python tools/field_trial.py --help` for the two steps. Keep plans, keys, reviews and outputs under `deliverables/`.
-
-## Checks and troubleshooting
-
-Use `uv run python -m tests core` for non-browser tests or `uv run python -m tests` for the full suite. On Linux, use `uv run playwright install --with-deps chromium` if system libraries are missing. If a restricted macOS session rejects Chromium with error 1100, run `uv run python -m tests browser` from a terminal that permits browser startup or use CI.
-
-[Guide in Chinese](docs/guide.md) · [Release notes](CHANGELOG.md) · [Issues](https://github.com/brightbear2026/research-agent/issues) · [MIT License](LICENSE)
+[Release notes](CHANGELOG.md) · [Send feedback](https://github.com/brightbear2026/research-agent/issues/new?template=report-feedback.md) · [MIT license](LICENSE)
