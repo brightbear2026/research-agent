@@ -121,7 +121,7 @@ def format_reading(body: str, nav: list[dict]) -> str:
         "决策门槛": "threshold", "核对结果": "answer", "敏感区间": "analysis",
         "同源材料": "locator", "证据分歧": "limit", "关键证据": "reason", "如何看待反证": "reason",
         "运行机制": "question", "根因分析": "question", "当前判断": "judgment", "尚未定论": "limit",
-        "起始条件": "reason", "过程": "reason", "结果": "reason", "资料范围": "limit",
+        "起始条件": "reason", "过程": "reason", "结果": "reason", "资料范围": "limit", "判断边界": "limit",
     }
     def label(match: re.Match) -> str:
         kind = roles.get(match[1].rstrip("：:"))
@@ -241,6 +241,9 @@ def wrap_tables(body_html: str) -> str:
     """给每个 <table> 包 <div class="table-wrap">：宽表横向滚动，不撑破布局。"""
     def wrap(match: re.Match) -> str:
         table = match[1]
+        if table.startswith('<table class="evidence-map">'):
+            # The plot already scrolls, expands and has its own accessible label.
+            return table
         metrics = re.match(r"<table>\s*<thead>\s*<tr>\s*<th>观察值</th>\s*<th>统计口径</th>\s*<th>证据与限制</th>", table)
         threshold = re.match(r"<table>\s*<thead>\s*<tr>\s*<th>数据记录</th>\s*<th>读数</th>\s*<th>与门槛对照</th>", table)
         kind = " metric-table" if metrics else " threshold-table" if threshold else ""

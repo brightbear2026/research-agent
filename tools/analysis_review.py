@@ -14,11 +14,12 @@ import re
 from markdown_it import MarkdownIt
 
 if __package__:
-    from . import source_comparison
-    from .source_identity import canonical_url_key, independent_source_groups
+    from . import source_comparison, synthesis
+    from .source_identity import background_sources, canonical_url_key, independent_source_groups
 else:
     import source_comparison
-    from source_identity import canonical_url_key, independent_source_groups
+    import synthesis
+    from source_identity import background_sources, canonical_url_key, independent_source_groups
 
 KINDS = {"fact": "【事实】", "reported": "【来源自述】", "inference": "【研究判断】", "hypothesis": "【待验证】"}
 REVIEW_PATH = "data/analysis_review.json"
@@ -49,6 +50,18 @@ def validate_plan(plan: dict) -> None:
         if not re.fullmatch(r"D[1-9]\d*", did):
             raise ValueError(f"无效的分析问题 ID {did}")
         _plain(problem, "question", did)
+        if "intent" in problem:
+            if problem["intent"] not in synthesis.INTENTS:
+                raise ValueError(f"{did} 未知的研究目的 intent")
+            if problem["intent"] == "evaluate":
+                _plain(problem, "outcome", did)
+            if problem["intent"] == "explain" and not problem.get("focus"):
+                raise ValueError(f"{did} 解释机制或根因时须登记 focus 和过程证据")
+            aliases = problem.get("background_organizations", [])
+            if not isinstance(aliases, list) or any(not isinstance(a, str) or not a.strip() for a in aliases):
+                raise ValueError(f"{did} background_organizations 须列出仅供背景参考的机构名称")
+        elif "background_organizations" in problem or "outcome" in problem:
+            raise ValueError(f"{did} 请先登记 intent")
         if "decision_rule" in problem:
             source_comparison.validate_rule(problem["decision_rule"], did)
         if "focus" in problem and problem["focus"] not in ("mechanism", "root_cause"):
@@ -183,11 +196,52 @@ def _explanation(did: str, problem: dict, row: dict, facts: list[dict]) -> dict:
 
 
 def _observed(fact):
-    return fact.get("kind") not in ("inference", "hypothesis")
+    return (not fact.get("contextual") and fact.get("kind") not in ("inference", "hypothesis")
+            and fact.get("role", "direct") in ("direct", "comparison"))
+
+
+ROLES = {"direct": "", "comparison": "对照观察", "background": "背景材料",
+         "proxy": "间接指标", "analogy": "类比材料"}
 
 
 def _finding(fact):
-    return KINDS.get(fact.get("kind"), "") + fact["finding"]
+    label = ROLES.get(fact.get("role"), "")
+    return (f"【{label}】" if label else "") + KINDS.get(fact.get("kind"), "") + fact["finding"]
+
+
+def _scope(problem, obs, fact, context, blocked):
+    if "intent" not in problem:
+        if "role" in obs:
+            raise ValueError(f"{context} 请先登记 intent")
+        return
+    role = _plain(obs, "role", context)
+    if role not in ROLES:
+        raise ValueError(f"{context} 未知的证据用途 role")
+    fact["role"] = role
+    if blocked and role != "background":
+        raise ValueError(f"{context} 该机构及同源材料只能作背景，请使用 background")
+    decisive = set(fact["effects"].values()) != {"?"}
+    if not _observed(fact):
+        if decisive or "measure" in obs:
+            raise ValueError(f"{context} 背景、间接指标、类比与推测不能参与裁决，effects 请填 ?")
+        return
+    if role == "comparison":
+        contrast = _plain(obs, "contrast", context)
+        if len(_norm(contrast)) < 4 or _norm(contrast) not in _norm(fact["excerpt"]):
+            raise ValueError(f"{context} contrast 须摘自同一来源的对照原文")
+        fact["contrast"] = contrast
+    if problem["intent"] == "evaluate" and (decisive or "measure" in obs):
+        if (role != "comparison" or fact.get("kind") != "fact"
+                or _norm(problem["outcome"]) not in _norm(fact["finding"])):
+            raise ValueError(f"{context} 效果判断须有登记结果的实际对照，单方自述或做法描述不足")
+
+
+def _eligible(problem, fact):
+    if not _observed(fact):
+        return False
+    return problem.get("intent") != "evaluate" or (
+        fact["role"] == "comparison" and fact.get("kind") == "fact"
+        and _norm(problem["outcome"]) in _norm(fact["finding"]))
 
 
 def evaluate(plan: dict, results: dict, chapters: list, citations: list, *, require_kind=False, cross_source=False) -> dict:
@@ -203,10 +257,16 @@ def evaluate(plan: dict, results: dict, chapters: list, citations: list, *, requ
     entries = {}
     for did, problem in plan.items():
         options = problem["hypotheses"]
+        blocked = background_sources(problem.get("background_organizations", []), chapters, citations)
         row = results[did]
         fields = {k: _plain(row, k, did) for k in ("comparison", "judgment", "action", "change_if")}
         if len({_norm(v) for v in fields.values()}) != len(fields):
             raise ValueError(f"{did} 口径、判断、行动和改判条件不得互相复制")
+        if "intent" in problem:
+            boundary = _plain(row, "boundary", did)
+            if _norm(boundary) in {_norm(v) for v in fields.values()}:
+                raise ValueError(f"{did} 请单独说明判断不能覆盖的范围")
+            fields.update(intent=problem["intent"], boundary=boundary)
         preferred = row.get("preferred")
         if "preferred" not in row or (preferred is not None and
                                       (not isinstance(preferred, str) or preferred not in options)):
@@ -266,13 +326,16 @@ def evaluate(plan: dict, results: dict, chapters: list, citations: list, *, requ
                 fact["kind"] = kind
                 if not _observed(fact) and set(effects.values()) != {"?"}:
                     raise ValueError(f"{context} 判断或待验证假设不能充当支持或反驳的证据")
+            _scope(problem, obs, fact, context, id(source) in blocked)
+            if not _eligible(problem, fact) and "intent" in problem:
+                fact["contextual"] = True
             if "+" in effects.values() and "-" in effects.values():
                 distinguishing.append(fact["citation"])
                 if (preferred and effects[preferred] == "+" and fact["tier"] in ("A", "B")
                         and fact["citation_tier"] in ("A", "B")):
                     unresolved.difference_update(k for k, v in effects.items() if v == "-")
             facts.append(fact)
-            if _observed(fact):
+            if _eligible(problem, fact):
                 sources.append(source)
         fields.update(_explanation(did, problem, row, facts))
         groups = len(independent_source_groups(sources))
@@ -283,7 +346,7 @@ def evaluate(plan: dict, results: dict, chapters: list, citations: list, *, requ
         if compare:
             fields["cross_source"] = source_comparison.assess(did, problem, row, facts, review_sources)
         if preferred:
-            eligible = [f for f in facts if _observed(f)]
+            eligible = [f for f in facts if _eligible(problem, f)]
             if "decision_rule" in problem:
                 readings = fields["cross_source"]["decision"]["readings"]
                 eligible = [facts[r["index"]] for r in readings if not r["excluded"]]
@@ -293,6 +356,17 @@ def evaluate(plan: dict, results: dict, chapters: list, citations: list, *, requ
                 raise ValueError(f"{did} 合并转载与同源材料后不足两个独立来源，请保留未决")
             if unresolved:
                 raise ValueError(f"{did} 缺少能区分 {preferred} 和 {sorted(unresolved)} 的 A/B 级证据，请保留未决")
+        if "matrix" in row:
+            matrix = row["matrix"]
+            labels = matrix.get("rows") if isinstance(matrix, dict) else None
+            columns = matrix.get("columns") if isinstance(matrix, dict) else None
+            if (not isinstance(labels, list) or len(labels) != len(facts)
+                    or not isinstance(columns, dict) or set(columns) != set(options)):
+                raise ValueError(f"{did} 证据矩阵须逐条对应观察与假设")
+            title = _plain(matrix, "title", did)
+            heads = [_plain(columns, key, did) for key in options]
+            names = [_plain({"label": v}, "label", did) for v in labels]
+            fields["matrix"] = {"title": title, "columns": heads, "rows": names}
         entries[did] = {
             "question": problem["question"], "hypotheses": options, "preferred": preferred,
             "facts": facts, "independent_groups": groups, "distinguishing": sorted(set(distinguishing)),
@@ -366,6 +440,26 @@ def _render_explanation(entry: dict) -> str:
 
 
 def render(entry: dict) -> str:
+    text = _render(entry)
+    if "boundary" in entry:
+        before, separator, after = text.partition(" " + entry["judgment"] + "\n")
+        if not separator:
+            raise ValueError("未能定位判断原句")
+        text = before + separator + "\n**判断边界** " + entry["boundary"] + "\n" + after
+    if "matrix" in entry:
+        matrix = entry["matrix"]
+        refs = "".join(f"[{n}]" for n in dict.fromkeys(f["citation"] for f in entry["facts"]))
+        lines = [f"**证据矩阵** {matrix['title']}{refs}", "",
+                 "|观察依据|" + "|".join(matrix["columns"]) + "|",
+                 "|" + "---|" * (1 + len(matrix["columns"]))]
+        for label, fact in zip(matrix["rows"], entry["facts"], strict=True):
+            values = [EFFECTS[fact["effects"][hid]] for hid in entry["hypotheses"]]
+            lines.append("|" + "|".join([label, *values]) + "|")
+        text += "\n\n" + "\n".join(lines)
+    return text
+
+
+def _render(entry: dict) -> str:
     """Write a compact reader-facing passage with the chapter citation numbers."""
     if "focus" in entry:
         return _render_explanation(entry)
@@ -392,9 +486,17 @@ def render(entry: dict) -> str:
     return "\n".join(lines)
 
 
-def insert(text: str, entries: dict) -> str:
+def insert(text: str, entries: dict, *, reader_first: bool = False) -> str:
     if Counter(MARKER.findall(text)) != Counter(entries.keys()):
         raise ValueError("每个登记问题须在综合摘要中独占一行放置一次 <!-- analysis:D1 -->")
+    if reader_first and entries:
+        # Keep all answers together. Move the complete evidence blocks as a group,
+        # preserving their order, citations and exact text for verify_visible().
+        first = MARKER.search(text)
+        if first and re.search(r"(?m)^###[ \t]+", text[first.end():]):
+            blocks = "\n\n".join(render(entries[key]) for key in MARKER.findall(text))
+            answers = MARKER.sub("", text).rstrip()
+            return f"{answers}\n\n## 判断依据与不同解释\n\n{blocks}"
     return MARKER.sub(lambda m: render(entries[m[1]]), text)
 
 
@@ -417,9 +519,16 @@ def verify_visible(entries: dict, body: str) -> list[str]:
     actual = _paragraphs(body)
     errors = []
     for did, entry in entries.items():
-        if ("checks" in entry or "focus" in entry or "cross_source" in entry) and render(entry).strip() not in body:
+        passage = render(entry).strip()
+        if passage not in body and entry.get("cross_source", {}).get("pivotal"):
+            # Accept only the exact prior generated passage, never a changed citation.
+            old = passage.replace("\n".join(source_comparison.render(entry)).rstrip(),
+                                  "\n".join(source_comparison.render(entry, legacy=True)).rstrip(), 1)
+            if old in body:
+                passage = old
+        if ("checks" in entry or "focus" in entry or "cross_source" in entry) and passage not in body:
             errors.append(f"{did} 子问题、证据与验证方法的排列或绑定已改变")
-        for expected in sorted(_paragraphs(render(entry))):
+        for expected in sorted(_paragraphs(passage)):
             if expected not in actual:
                 errors.append(f"{did} 综合摘要原句改变或引用错位：{expected[:95]}")
     return errors
@@ -442,6 +551,7 @@ def load(root: Path, brief: dict, chapters: list, citations: list,
         raise ValueError("竞争性假设与大纲阶段登记不一致")
     if ("analysis_plan" not in brief or plan == {}) and not path.exists():
         return {}  # Descriptive research and v2.4 archives without an analysis plan.
+    plan = synthesis.resolved_analysis(brief)
     validate_plan(plan)
     if not path.is_file():
         raise ValueError(f"缺少 {REVIEW_PATH}，请按已登记问题综合证据")

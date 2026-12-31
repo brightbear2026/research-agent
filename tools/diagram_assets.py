@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
+import json
+import tempfile
 import re
 import sys
 from datetime import date
@@ -175,47 +178,64 @@ def run(
         return 0 if not failures else 1
 
     rows = load_existing(figures_path)
+    cache_path = figures_path.with_name(".diagram-render-cache.json")
     try:
-        from playwright.sync_api import sync_playwright
-    except ImportError:
-        print("✗ 未安装 playwright，请运行 uv sync && uv run playwright install chromium", file=sys.stderr)
-        return 1
+        cache = json.loads(cache_path.read_text(encoding="utf-8"))
+        if not isinstance(cache, dict):
+            cache = {}
+    except (OSError, ValueError):
+        cache = {}
+    pending = []
+    for row, source, output in prepared:
+        fig_id = row["fig_id"]
+        old = rows.get(fig_id, {})
+        signature = [hashlib.sha256(source.read_bytes()).hexdigest(), float(scale)]
+        if (not force and old.get("status") == SUCCESS_STATUS
+                and old.get("local_path") == row["local_path"] and output.is_file()
+                and cache.get(fig_id) == [*signature, hashlib.sha256(output.read_bytes()).hexdigest()]):
+            # A new caption or provenance entry does not change the pixels.
+            rows[fig_id] = {**_figure_row(row, SUCCESS_STATUS), "access_date": old["access_date"]}
+            print(f"  ⊘ 跳过(图稿和倍率未变): {fig_id}")
+        else:
+            pending.append((row, source, output, signature))
 
-    ok = skipped = 0
-    try:
-        with sync_playwright() as playwright:
-            browser = launch_chromium(playwright)
-            context = browser.new_context(device_scale_factor=scale, locale="zh-CN")
-            page = context.new_page()
-            for row, source, output in prepared:
-                fig_id = row["fig_id"]
-                if (
-                    not force
-                    and rows.get(fig_id, {}).get("status") == SUCCESS_STATUS
-                    and output.exists()
-                ):
-                    print(f"  ⊘ 跳过(已生成): {fig_id}")
-                    skipped += 1
-                    continue
-                try:
-                    _render(page, source, output)
-                    rows[fig_id] = _figure_row(row, SUCCESS_STATUS)
-                    print(f"  ✓ {fig_id} → {output}")
-                    ok += 1
-                except Exception as exc:
-                    output.unlink(missing_ok=True)
-                    reason = f"导出异常: {type(exc).__name__}: {exc}"
-                    failures.append((row, reason))
-                    rows[fig_id] = _figure_row(row, FAILURE_STATUS)
-                    print(f"  ✗ {fig_id}: {reason}", file=sys.stderr)
-            context.close()
-            browser.close()
-    except ChromiumLaunchError as exc:
-        print(f"✗ {exc}", file=sys.stderr)
-        return 1
-    except Exception as exc:
-        print(f"✗ Playwright 图形导出失败: {exc}", file=sys.stderr)
-        return 1
+    ok, skipped = 0, len(prepared) - len(pending)
+    if pending:
+        try:
+            from playwright.sync_api import sync_playwright
+            with sync_playwright() as playwright:
+                browser = launch_chromium(playwright)
+                context = browser.new_context(device_scale_factor=scale, locale="zh-CN")
+                page = context.new_page()
+                for row, source, output, signature in pending:
+                    fig_id = row["fig_id"]
+                    try:
+                        output.parent.mkdir(parents=True, exist_ok=True)
+                        with tempfile.TemporaryDirectory(dir=output.parent) as temp:
+                            target = Path(temp) / output.name
+                            _render(page, source, target)
+                            digest = hashlib.sha256(target.read_bytes()).hexdigest()
+                            target.replace(output)
+                        cache[fig_id] = [*signature, digest]
+                        rows[fig_id] = _figure_row(row, SUCCESS_STATUS)
+                        print(f"  ✓ {fig_id} → {output}")
+                        ok += 1
+                    except Exception as exc:
+                        reason = f"导出异常: {type(exc).__name__}: {exc}"
+                        failures.append((row, reason))
+                        rows[fig_id] = _figure_row(row, FAILURE_STATUS)
+                        print(f"  ✗ {fig_id}: {reason}", file=sys.stderr)
+                context.close()
+                browser.close()
+        except ChromiumLaunchError as exc:
+            print(f"✗ {exc}", file=sys.stderr)
+            return 1
+        except Exception as exc:
+            print(f"✗ Playwright 图形导出失败: {exc}", file=sys.stderr)
+            return 1
+        cache_path.parent.mkdir(parents=True, exist_ok=True)
+        if not cache_path.is_symlink():
+            cache_path.write_text(json.dumps(cache, indent=2) + "\n", encoding="utf-8")
 
     for row, _ in failures:
         fig_id = (row.get("fig_id") or "").strip()

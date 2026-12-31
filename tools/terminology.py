@@ -260,6 +260,8 @@ def suggestions(root: Path, topics: list[str], personal: bool = False) -> str:
 
 # Phrase-level coaching, never a mechanical rewrite. Preserve modality and evidence limits.
 EDITING = [
+    (r"进一步做好各项工作|(?:根据|结合)实际情况灵活应对",
+     "列出具体行动和触发条件。材料未给出执行标准时，说明还缺哪项信息"),
     (r"暂缓扩围|稳步扩围|有序扩围|启动扩围|扩大试点范围后再行研判",
      "写清具体做法、适用对象与重新决定的条件。例如先不向其他产线推广，核对两份复机记录后再决定"),
     (r"持续赋能|形成抓手|落实闭环|做实抓手|强化协同联动|后续视情况推进",
@@ -321,7 +323,8 @@ def _domain_notes(scopes, profiles, approved, avoided, all_locations):
                        "若表示同一概念请统一，若对象不同请说明区别")
 
 
-def check(root: Path, documents: list[tuple[str, str]], *, all_locations: bool = False) -> Audit:
+def check(root: Path, documents: list[tuple[str, str]], *, all_locations: bool = False,
+          writing_skill: Path | None = None) -> Audit:
     audit = Audit()
     try:
         terms = _glossary(root, audit)
@@ -379,12 +382,25 @@ def check(root: Path, documents: list[tuple[str, str]], *, all_locations: bool =
 
     audit.warnings.extend(_domain_notes(scopes.values(), profiles, approved, set(avoid), all_locations))
     audit.style.extend(_editor_notes(lines, approved, all_locations))
+    if writing_skill is not None:
+        if __package__:
+            from .skill_support import writing_notes
+        else:
+            from skill_support import writing_notes
+        try:
+            notes = writing_notes(writing_skill, lines, approved)
+            audit.style.extend(notes if all_locations else notes[:20])
+            if not all_locations and len(notes) > 20:
+                audit.style.append(f"还有 {len(notes)-20} 条外部建议，使用 --all-locations 查看")
+        except (ValueError, OSError) as exc:
+            audit.warnings.append(f"外部中文检查未完成，已保留内置检查。{exc}")
     return audit
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="检查本课题术语，不修改报告或术语表")
     parser.add_argument("--root", required=True, type=Path)
+    parser.add_argument("--writing-skill", type=Path, help="仅指定受信的 no-ai-style-writing 根目录。只给建议")
     parser.add_argument("--drafts", action="store_true", help="检查章节草稿和跨章综合")
     parser.add_argument("--all-locations", action="store_true", help="列出每个待核词的全部命中行")
     parser.add_argument("--suggest", action="append", metavar="领域",
@@ -392,7 +408,7 @@ def main() -> int:
     parser.add_argument("--personal", action="store_true", help="仅为选词显式读取个人 glossary.local.md")
     args = parser.parse_args()
     if args.suggest:
-        if args.drafts or args.all_locations:
+        if args.drafts or args.all_locations or args.writing_skill:
             parser.error("--suggest 用于选词，请另行检查稿件")
         try:
             print(suggestions(args.root, args.suggest, args.personal))
@@ -411,7 +427,7 @@ def main() -> int:
         documents = [(p.name, _local_text(args.root, f"report/{p.name}")) for p in paths]
     except (OSError, ValueError) as exc:
         parser.error(str(exc))
-    audit = check(args.root, documents, all_locations=args.all_locations)
+    audit = check(args.root, documents, all_locations=args.all_locations, writing_skill=args.writing_skill)
     for detail in audit.errors:
         print("错误：", detail)
     for detail in audit.warnings:

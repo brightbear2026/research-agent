@@ -149,7 +149,10 @@ def decisions(entries):
     for did, entry in entries.items():
         ctx = {"judgment": entry["judgment"], "action": entry["action"],
                "observations": [f"{did}/{i}" for i, fact in enumerate(entry["facts"], 1)
-                                if fact.get("kind") not in ("hypothesis", "inference")]}
+                                if fact.get("kind") not in ("hypothesis", "inference")
+                                and not fact.get("contextual")]}
+        if "boundary" in entry:
+            ctx.update(boundary=entry["boundary"], intent=entry["intent"])
         if "cross_source" in entry:
             review = entry["cross_source"]
             needed = set()
@@ -270,6 +273,8 @@ def validate(form, records, contexts, bindings, result, has_text):
         if (row.get("verdict") != "bounded" or not all(has_text(row.get(k)) for k in ("reason", "limit"))
                 or row["reason"].strip() == row["limit"].strip()):
             errors.append(f"{did} 请分别说明推理依据和不能据此作出的判断")
+        if "boundary" in ctx and row.get("limit") != ctx["boundary"]:
+            _follow_up(result, did, ctx["judgment"], "复核意见尚未落实到摘要")
         for flag in _decision_alerts(did, ctx, records, basis):
             selected.append(flag)
             if flag["level"] == "conflict":

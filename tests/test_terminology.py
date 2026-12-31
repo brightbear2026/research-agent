@@ -39,6 +39,12 @@ class TerminologyTests(unittest.TestCase):
         brief = json.loads(self.brief.read_text())
         self.assertTrue(brief["glossary_required"])
         brief["p0_questions"] = {"ch01": ["Q1"]}
+        brief["question_understanding"]["M1"] = {
+            "intent": "describe", "reading": "确定 Account Plan 在本项目中的译名",
+            "purpose": "统一项目中的中文表达", "terms": {"Account": "企业客户"},
+            "near_miss": "如何撰写客户经营计划？", "focus": {"翻译": {"aliases": ["译名"]}}}
+        brief.update(questions=["如何翻译 Account Plan？"], p0_question_text={"ch01/Q1": "哪个译名适合本项目？"},
+                     question_map={"M1": {"parts": ["ch01/Q1"], "intent": "describe", "visual": "text"}})
         self.brief.write_text(json.dumps(brief))
         config = load_config()
         state = initial_state("execution", config)

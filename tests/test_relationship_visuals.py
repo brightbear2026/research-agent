@@ -98,8 +98,14 @@ def check_reader(browser, folder):
     page.set_viewport_size({"width": 390, "height": 844})
     seq = page.locator('[data-visual="sequence"]')
     expect(seq.locator(".rel-steps")).to_be_visible()
-    assert seq.evaluate("""fig => fig.querySelector('.rel-player').getBoundingClientRect().top <
-                           fig.querySelector('.rel-steps').getBoundingClientRect().top""")
+    assert seq.evaluate("""fig => {
+        const top = selector => fig.querySelector(selector).getBoundingClientRect().top;
+        const counter = getComputedStyle(fig.querySelector('.rel-steps li'), '::before');
+        const hint = getComputedStyle(fig.querySelector('.rel-scroll'), '::before');
+        return top('.rel-player') < top('.rel-scroll') && top('.rel-scroll') < top('.rel-steps')
+            && counter.whiteSpace === 'nowrap' && counter.flexShrink === '0'
+            && hint.content.includes('左右滑动');
+    }""")
     seq.locator("[data-read=start]").click()
     for _ in range(3):
         seq.locator("[data-read=next]").click()

@@ -156,7 +156,8 @@ def _ports(edges, xy, side):
     return offsets
 
 
-def _network(kind, edges):
+def _network(kind, edges, *, routes_out=None):
+    """Lay out once, optionally retaining the ports and straight spans for editable diagrams."""
     main = {i: e for i, e in enumerate(edges) if e[3] != "控制面"}
     controls = {i: e for i, e in enumerate(edges) if e[3] == "控制面"}
     if not main:
@@ -217,6 +218,8 @@ def _network(kind, edges):
             incoming = [j for j in ordered if controls[j][1] == b]
             end += round((incoming.index(i) - (len(incoming)-1)/2)*16)
             mid = round((k+.5)*w/len(ordered))
+            if routes_out is not None:
+                routes_out[i] = [(x, y+22), (mid, 119), (end, bottom-22)]
             d = (f"M{x},{y+22} C{x},106 {mid},98 {mid},116 "
                  f"C{mid},178 {end},164 {end},{bottom-30}")
             shapes.append(_edge(i, a, b, "control", f'<path class="rel-line" d="{d}"/>' +
@@ -242,6 +245,7 @@ def _network(kind, edges):
         x, y = xy[a]
         y += exits[i]
         start = x+box//2
+        points = [(start, y)]
         d = f"M{start},{y}"
         for j, node in enumerate(route[1:]):
             end, ey = xy[node]
@@ -253,13 +257,18 @@ def _network(kind, edges):
                 cy = centers[i]
                 # A horizontal span under the label leaves both curves clear of the text.
                 span = min((stop-start)//2-14, _units(label)*4)
+                points.extend([(mid-span, cy), (mid+span, cy)])
                 d += f" C{start+12},{y} {mid-span-8},{cy} {mid-span},{cy} H{mid+span}"
                 d += f" C{mid+span+8},{cy} {stop-14},{ey} {stop},{ey}"
             else:
                 d += f" C{start+42},{y} {stop-42},{ey} {stop},{ey}"
+            points.append((stop, ey))
             if node != b:
                 start, y = end+box//2, ey
+                points.append((start, y))
                 d += f" H{start}"
+        if routes_out is not None:
+            routes_out[i] = points
         tip = "" if style == "association" else _tip(stop, ey)
         shapes.append(_edge(i, a, b, style, f'<path class="rel-line" d="{d}"/>' + tip +
                             _text(mid, cy-14, label, "rel-action")))

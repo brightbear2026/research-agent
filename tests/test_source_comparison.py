@@ -185,7 +185,17 @@ class SourceComparisonTests(unittest.TestCase):
         self.assertNotIn("cross_source", old)
         entry = self.evaluate()
         self.assertEqual(entry["cross_source"]["pivotal"], [{"alternative":"H1","indexes":[1]}])
-        self.assertIn("若去掉[2]", analysis_review.render(entry))
+        current = analysis_review.render(entry)
+        self.assertIn("若去掉[2]", current)
+        self.assertIn("单一来源限制", current)
+        self.assertNotIn("不足以排除", current)
+        claim = entry["hypotheses"]["H1"]["claim"].rstrip("。")
+        legacy_line = f"**关键证据** 若去掉[2]及其同源材料，现有证据就不足以排除“{claim}”。"
+        old_text = "\n".join(legacy_line if line.startswith("**单一来源限制**") else line
+                             for line in current.split("\n"))
+        self.assertFalse(analysis_review.verify_visible({"D1": entry}, old_text))
+        tampered = old_text.replace("若去掉[2]", "若去掉[1]")
+        self.assertTrue(analysis_review.verify_visible({"D1": entry}, tampered))
         self.obs[0]["effects"]["H1"] = "-"
         self.assertFalse(self.evaluate()["cross_source"]["pivotal"])
 

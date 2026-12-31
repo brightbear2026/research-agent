@@ -30,14 +30,17 @@ from pathlib import Path
 import yaml
 
 try:
-    from tools import analysis_review, discovery, report_visuals, terminology
+    from tools import visual_model, adaptive, analysis_review, discovery, report_visuals, terminology, synthesis as synthesis_review
     from tools.claim_ledger import build_ledger, write_ledger
     from tools.source_identity import canonical_url_key
 except ModuleNotFoundError:  # 兼容直接执行 python tools/merge.py
+    import adaptive
+    import visual_model
     import analysis_review
     import discovery
     import report_visuals
     import terminology
+    import synthesis as synthesis_review
     from claim_ledger import build_ledger, write_ledger
     from source_identity import canonical_url_key
 
@@ -185,13 +188,13 @@ def check_synthesis_structure(synthesis: str, questions: list[str]) -> list[str]
     if not titled:
         return ["摘要没有按问题分节（缺少 ### 小标题）"]
 
-    def norm(text: str) -> str:
-        return re.sub(r"[\s，。？?！!、：:“”\"'（）()《》\-—·]", "", text)
-
+    headings = [synthesis_review.question_key(b.splitlines()[0].replace("**", "")) for b in titled]
     for question in questions:
-        key = norm(question)[:10]
-        if key and not any(key in norm(b.splitlines()[0]) for b in titled):
+        count = headings.count(synthesis_review.question_key(question))
+        if count == 0:
             problems.append(f"摘要缺少必答问题：{question}")
+        elif count > 1:
+            problems.append(f"摘要重复回答同一标题，请按原题分别作答：{question}")
 
     for block in titled:
         title = block.splitlines()[0].strip()[:30]
@@ -330,7 +333,13 @@ def main() -> int:
             if (norm_key(extract_url(inner)) or inner) not in key_to_num:
                 sys.exit("✗ 综合摘要引用了章节未登记的来源，请先回到研究阶段核证")
         try:
-            summary = analysis_review.insert(TAG_RE.sub(repl, synthesis), entries)
+            answers = TAG_RE.sub(repl, synthesis)
+            for note in synthesis_review.summary_signals(answers):
+                print(f"摘要复核：{note}", file=sys.stderr)
+            summary = analysis_review.insert(
+                answers, entries,
+                reader_first=brief.get("synthesis_review") is True and len(brief_questions) > 1,
+            )
             errors = analysis_review.verify_visible(entries, summary)
             if errors:
                 raise ValueError(" / ".join(errors))
@@ -338,6 +347,11 @@ def main() -> int:
             sys.exit(f"✗ 分析验收失败：{exc}")
         body_chunks.insert(0, summary)
     body = ("\n\n---\n\n".join(body_chunks)) + "\n"
+
+    try:
+        body = visual_model.expand(root, body, {str(n) for n in num_to_row})
+    except (OSError, ValueError) as exc:
+        sys.exit(f"✗ 图形模型：{exc}")
 
     frontmatter_data = {
         "title": args.title,
@@ -373,10 +387,19 @@ def main() -> int:
         sys.exit("✗ 组装前请核对术语。按草稿定位请运行 tools/terminology.py --root <课题目录> --drafts：\n  - " + "\n  - ".join(audit.errors))
     try:
         ledger = build_ledger(assembled, chapter_meta, str(report_md))
+        if model_digest := visual_model.digest(root):
+            ledger["visual_model_digest"] = model_digest
+        # Text-only editorial previews do not constitute a research delivery.
+        binding = adaptive.binding(root, brief, chapter_meta) if chapter_meta or args.require_meta else None
+        if binding:
+            ledger["research_binding"] = binding
+        if chapter_meta and brief.get("question_understanding"):
+            for note in synthesis_review.alignment_notes(brief, assembled):
+                print(f"题意复核：{note}", file=sys.stderr)
         if ledger.get("visual_rows"):
             report_visuals.validate(body, {str(n) for n in num_to_row})
     except ValueError as exc:
-        sys.exit(f"✗ 请核对图表和原始数据：{exc}")
+        sys.exit(f"✗ 请核对研究记录、图表和原始数据：{exc}")
     report_md.parent.mkdir(parents=True, exist_ok=True)
     report_md.write_text(assembled, encoding="utf-8")
 

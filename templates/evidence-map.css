@@ -1,0 +1,13 @@
+.viz-plot .evidence-map {width:100%;margin:0;table-layout:auto;border-collapse:separate;border-spacing:3px;display:table}
+.viz-plot .evidence-map :is(td,th) {padding:.7em .65em;line-height:1.45;vertical-align:middle;border:0;text-align:center}
+.viz-plot .evidence-map th {max-width:16em;background:var(--paper);color:var(--ink)}
+.viz-plot .evidence-map th:first-child {position:sticky;left:0;z-index:1;text-align:left;min-width:6em}
+.viz-plot .evidence-map td {min-width:6em;color:var(--sub);background:color-mix(in srgb,var(--sub) 7%,var(--paper))}
+.viz-plot .evidence-map [data-state=positive] {color:var(--teal);background:color-mix(in srgb,var(--teal) 12%,var(--paper));font-weight:650}
+.viz-plot .evidence-map [data-state=negative] {color:var(--rust);background:color-mix(in srgb,var(--rust) 10%,var(--paper));font-weight:650}
+.viz-plot .evidence-map [data-state=indirect] {color:var(--ink);background:color-mix(in srgb,var(--sub) 14%,var(--paper))}
+.viz-plot .evidence-map [data-state=neutral] {background:transparent}
+@container (max-width: 500px) {
+  .viz-plot .evidence-map :is(td,th) {font-size:13px;padding:.55em .35em}
+  .viz-plot .evidence-map td {min-width:5em}
+}

@@ -9,15 +9,19 @@ import json
 from pathlib import Path
 
 if __package__:
-    from . import analysis_review, claim_support, discovery, semantic_review, source_comparison
-    from .source_identity import canonical_url_key
+    from . import adaptive, analysis_review, claim_support, discovery, editorial_review, inquiry, semantic_review, source_comparison, synthesis
+    from .source_identity import background_sources, canonical_url_key
 else:
+    import adaptive
     import analysis_review
     import claim_support
     import discovery
+    import editorial_review
+    import inquiry
     import semantic_review
     import source_comparison
-    from source_identity import canonical_url_key
+    import synthesis
+    from source_identity import background_sources, canonical_url_key
 
 
 FILE = "data/independent_review.json"
@@ -132,6 +136,46 @@ def scan(root, brief, *, questions=None, decision=None):
     return records
 
 
+def _background_indexes(root, brief, questions):
+    """Compute exclusions per question, so an author can also study the same subject directly."""
+    excluded = {}
+    scoped = {k: v for k, v in brief["question_map"].items() if v.get("background_organizations")}
+    if not scoped:
+        return excluded
+    chapters = json.loads(local(root, "data/chapter_meta.json").read_text(encoding="utf-8-sig"))
+    with local(root, "data/citations.csv").open(encoding="utf-8-sig", newline="") as f:
+        refs = list(csv.DictReader(f))
+    sources = {(ch["chapter_id"], s["source_id"]): s for ch in chapters for s in ch["sources"]}
+    for key, link in scoped.items():
+        blocked = background_sources(link["background_organizations"], chapters, refs)
+        excluded[key] = {
+            part: [i for i, pin in enumerate(questions[part]["sources"])
+                   if id(sources[part.split("/")[0], pin["source_id"]]) in blocked]
+            for part in link["parts"]
+        }
+    return excluded
+
+
+def _preview_body(root):
+    path = local(root, "report/research_report.md")
+    if not path.is_file():
+        return None
+    text = path.read_text(encoding="utf-8")
+    if text.rstrip().endswith("# 研究报告标题\n\n> 待填充。"):
+        return None
+    return text
+
+
+def editorial_view(root, brief, body=None):
+    if not synthesis.plan(brief, adaptive.state_at(root)):
+        raise ValueError("总编辑检查需要登记原题与 question_map")
+    baseline = local(root, "report/_assembled_report.md").read_text(encoding="utf-8")
+    if body is None:
+        path = local(root, "report/research_report.md")
+        body = path.read_text(encoding="utf-8") if path.is_file() else baseline
+    return editorial_review.inspect(brief, baseline, body)
+
+
 def prepare(root):
     """Use exclusive creation. Keep filled reviews intact even after reassembly."""
     digest, questions = packet(root)
@@ -148,6 +192,14 @@ def prepare(root):
         result["support"] = claim_support.template(records)
         if semantic:
             semantic_review.prepare(result, records, decisions)
+    if synthesis.plan(brief, adaptive.state_at(root)):
+        synthesis.prepare(result, brief, questions, local(root, "report/research_report.md").read_text(encoding="utf-8"),
+                          _background_indexes(root, brief, questions))
+        if brief.get("editorial_review"):
+            editorial_review.prepare(result, editorial_view(root, brief))
+    if brief.get("research_policy") == "adaptive":
+        body = local(root, "report/research_report.md").read_text(encoding="utf-8")
+        inquiry.prepare_review(result, inquiry.challenges(body, brief.get("challenges", [])))
     with local(root, FILE).open("x", encoding="utf-8") as out:
         json.dump(result, out, ensure_ascii=False, indent=2)
         out.write("\n")
@@ -172,7 +224,10 @@ def evaluate(root, brief, state, depth, *, body=None):
         if state.get("outline_cross_source_review", cross) is not cross:
             raise ValueError("跨来源复核要求与大纲阶段不一致")
         path = local(root, FILE)
-        required = rule == "always" or (rule == "standard" and depth != "快速")
+        if state.get("outline_research_policy"):
+            adaptive.policy(brief, state)
+        original = synthesis.plan(brief, state)
+        required = bool(original) or rule == "always" or (rule == "standard" and depth != "快速")
         if evidence and brief.get("analysis_plan"):
             required = True
         if discovery.policy(brief, state) and brief.get("p0_questions"):
@@ -193,6 +248,14 @@ def evaluate(root, brief, state, depth, *, body=None):
                 for key, block in discoveries["blocks"].items():
                     if body.count(block) != 1 or not analysis_review._paragraphs(block) <= visible:
                         errors.append(f"{key} 正文的决策说明被删改、隐藏或重复，请回到章节记录重新组装")
+        challenges = {}
+        manuscript = ""
+        if brief.get("research_policy") == "adaptive" or state.get("outline_research_policy") == "adaptive":
+            if brief.get("research_policy") != "adaptive":
+                raise ValueError("自主研究策略与大纲不符")
+            manuscript = local(root, "report/research_report.md").read_text(encoding="utf-8")
+            challenges = inquiry.challenges(manuscript, brief.get("challenges", []))
+            required = required or bool(challenges)
         if not path.exists() and not required:
             return result
         result["mode"] = "pending"
@@ -219,6 +282,14 @@ def evaluate(root, brief, state, depth, *, body=None):
             bindings = claim_support.validate(records, form.get("support"), result, _text)
             if semantic:
                 semantic_review.validate(form, records, decisions, bindings, result, _text)
+        if challenges or "challenges" in form:
+            inquiry.validate_review(form, challenges, manuscript, result)
+        if original:
+            synthesis.validate(form, brief, questions,
+                               body if body is not None else local(root, "report/research_report.md").read_text(encoding="utf-8"),
+                               result, _background_indexes(root, brief, questions))
+            if brief.get("editorial_review"):
+                editorial_review.validate(form, editorial_view(root, brief, body), result)
         result["questions"] = len(questions)
         for key, q in questions.items():
             item = items[key]
@@ -281,6 +352,8 @@ def main():
     action.add_argument("--demo", action="store_true", help="演示相同数字下的语义差异，不读取课题")
     action.add_argument("--scan", action="store_true", help="只读检查数字、日期和语义差异，需另核原文")
     p.add_argument("--decision", help="仅扫描指定分析问题，如 D1")
+    action.add_argument("--understanding", action="store_true", help="只读核对原题、主笔理解和关联的分章问题")
+    action.add_argument("--editorial", action="store_true", help="只读对照每道原题的组装稿和交付稿，缺交付稿时预检组装稿")
     action.add_argument("--prepare", action="store_true", help="生成待填表，不覆盖已有评审")
     args = p.parse_args()
     if args.demo:
@@ -294,6 +367,32 @@ def main():
     try:
         if args.decision and not args.scan:
             p.error("--decision 须与 --scan 一起使用")
+        if args.understanding:
+            brief = json.loads(local(root, "sources/delivery_brief.json").read_text(encoding="utf-8"))
+            state = adaptive.state_at(root)
+            synthesis.enabled(brief, state)
+            if not brief.get("question_understanding"):
+                raise ValueError("本课题还未登记 question_understanding，旧课题可继续使用原验收方式")
+            if brief.get("question_map") or state.get("outline_synthesis"):
+                synthesis.plan(brief, state)
+            view = {}
+            for key, item in brief["question_understanding"].items():
+                parts = brief.get("question_map", {}).get(key, {}).get("parts", [])
+                view[key] = {"question": brief["questions"][int(key[1:])-1], **item,
+                             "parts": {p: brief["p0_question_text"][p] for p in parts}}
+            print(json.dumps(view, ensure_ascii=False, indent=2))
+            return 0
+        if args.editorial:
+            brief = json.loads(local(root, "sources/delivery_brief.json").read_text(encoding="utf-8"))
+            preview = _preview_body(root)
+            if preview is None:
+                preview = local(root, "report/_assembled_report.md").read_text(encoding="utf-8")
+                manuscript = "assembled"
+            else:
+                manuscript = "final"
+            view = editorial_view(root, brief, preview)
+            print(json.dumps({"manuscript": manuscript, "originals": view}, ensure_ascii=False, indent=2))
+            return 0
         if args.scan:
             brief = json.loads(local(root, "sources/delivery_brief.json").read_text(encoding="utf-8"))
             records, decisions = _snapshot(root, brief, decision=args.decision)
@@ -311,7 +410,9 @@ def main():
             form = prepare(root)
             count = sum(len(row["checks"]) for row in form.get("support", {}).values())
             extra = f"，{count} 项分句及数字" if count else ""
-            print(f"已创建 {FILE}，{len(form['items'])} 题{extra}待复核。填写方法见 references/independent_review.md")
+            if "originals" in form:
+                extra += f"，{len(form['originals'])} 项原题，{len(form['decision_checks'])} 张决策图"
+            print(f"已创建 {FILE}，{len(form['items'])} 道分章题{extra}待复核。填写方法见 references/independent_review.md")
             return 0
         brief = json.loads(local(root, "sources/delivery_brief.json").read_text(encoding="utf-8"))
         state = local(root, ".research-workflow.json")

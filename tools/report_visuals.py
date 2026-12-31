@@ -16,7 +16,7 @@ if __package__:
 else:
     import relationship_visuals
 
-KINDS = {**relationship_visuals.KINDS, "流向图": "flow", "瀑布图": "waterfall", "对比图": "bars", "趋势图": "trend", "决策图": "decision"}
+KINDS = {**relationship_visuals.KINDS, "证据矩阵": "matrix", "流向图": "flow", "瀑布图": "waterfall", "对比图": "bars", "趋势图": "trend", "决策图": "decision"}
 MARK = re.compile(r"^\*\*(" + "|".join(KINDS) + r")\*\*\s*(.*)$", re.S)
 CAPTION = re.compile(r"([^<>\[\]\n]+?)\s*((?:\[\d{1,4}\])+)$")
 NUMBER = re.compile(r"[+−-]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?")
@@ -230,6 +230,34 @@ def _decision(rows):
     return "".join(parts) + "</ol>"
 
 
+STATES = {
+    "支持": "positive", "不符": "negative", "无法区分": "unknown", "证据不足": "unknown",
+    "直接证据": "positive", "间接证据": "indirect", "来源自述": "indirect",
+    "存在分歧": "negative", "不适用": "neutral", "待验证": "unknown",
+}
+
+
+def _matrix(headers, rows):
+    """A categorical matrix. No invented score, ranking or missing-as-zero."""
+    if not (3 <= len(headers) <= 6 and 2 <= len(rows) <= 12):
+        raise ValueError("证据矩阵须有一个行标题、2 至 5 个对照列、2 至 12 行")
+    labels = [row[0] for row in rows]
+    if (len(set(labels)) != len(labels) or len(set(headers)) != len(headers)
+            or any(not s or _width(s) > 44 for s in headers + labels)):
+        raise ValueError("证据矩阵请提供简短且不重复的行列标题")
+    out = ['<table class="evidence-map"><thead><tr>']
+    out.extend(f'<th scope="col">{escape(text)}</th>' for text in headers)
+    out.append("</tr></thead><tbody>")
+    for label, *values in rows:
+        out.append(f'<tr><th scope="row">{escape(label)}</th>')
+        for value in values:
+            if value not in STATES:
+                raise ValueError(f"证据矩阵不能用分数或空格代替证据状态，请使用 {'、'.join(STATES)}")
+            out.append(f'<td data-state="{STATES[value]}">{value}</td>')
+        out.append("</tr>")
+    return "".join(out) + "</tbody></table>"
+
+
 def _graphic(kind, rows, headers, n, title):
     if kind == "decision":
         return _decision(rows)
@@ -278,7 +306,10 @@ def illustrate(md, text, citations):
             raise ValueError(f"{name} 引用了未登记的出处 {refs}")
         headers, *rows = table
         kind = KINDS[name]
-        if kind in relationship_visuals.FIELDS:
+        if kind == "matrix":
+            graphic = _matrix(headers, rows)
+            unit = "逐项对照"
+        elif kind in relationship_visuals.FIELDS:
             graphic = relationship_visuals.render(kind, headers, rows, n, title)
             unit = relationship_visuals.GUIDE[kind]
         else:

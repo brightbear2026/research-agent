@@ -4,7 +4,11 @@
 
 [中文](README.md) · [Latest release](https://github.com/brightbear2026/research-agent/releases/latest) · [Read the sample](examples/helpdesk/report/research_report.md) · [Download the interactive report](examples/helpdesk/report/research_report.html?raw=true) · [CI](https://github.com/brightbear2026/research-agent/actions/workflows/ci.yml)
 
-New standard and deep projects include a [source review](references/independent_review.md) before delivery. Reviewers check priority answers against the original material, record alternative explanations and specify what would change the decision. The review form lists each figure and clause separately. Use `uv run python tools/independent_review.py --root projects/my-topic --scan` to see which figures and dates are missing from cited excerpts. Try `uv run python tools/independent_review.py --demo` offline. The same figure can refer to hours saved or staff reductions. For new projects, reviewers check flagged statements against their selected passages, then link decisions to observations and explain what the evidence cannot establish. The review flags changes to named organizations and checks for switches between totals and per-unit averages. These rules flag common discrepancies and leave the final interpretation to a reviewer. Analysis passages distinguish facts, attributed statements, interpretations and untested hypotheses. Solo authors disclose self-review. Automated checks flag some changes to meaning during editing.
+**What's new in 4.2.0** — If dispatch is six minutes faster, how much sooner is equipment back in service? Dispatch time alone cannot answer that question. Researchers check their interpretation before searching, map every question to the outline and compare the opening answers with the original request. Reviewers check what the evidence supports and explain what remains unknown. Earlier studies retain their original checks. [Workflow examples](references/synthesis.md)
+
+**Try it with your model.** Give it the [simulated account review](examples/account-review/question.md) using only the four supplied records. Does it address both the proposed minimum 10% turnover next year and the allocation of 120 executive hours per quarter? [Share a redacted example](https://github.com/brightbear2026/research-agent/issues/new?template=report-feedback.md) if it misses a question, substitutes a metric or produces an unclear chart.
+
+New projects include a [source review](references/independent_review.md) before delivery. Reviewers check priority answers against the original material, record alternative explanations and specify what would change the decision. The review form lists each figure and clause separately. Use `uv run python tools/independent_review.py --root projects/my-topic --scan` to see which figures and dates are missing from cited excerpts. Try `uv run python tools/independent_review.py --demo` offline. The same figure can refer to hours saved or staff reductions. For new projects, reviewers check flagged statements against their selected passages, then link decisions to observations and explain what the evidence cannot establish. The review flags changes to named organizations and checks for switches between totals and per-unit averages. These rules flag common discrepancies and leave the final interpretation to a reviewer. Analysis passages distinguish facts, attributed statements, interpretations and untested hypotheses. Solo authors disclose self-review. Automated checks flag some changes to meaning during editing.
 
 Open this repository in Claude Code, Codex or Hermes. Your agent finds sources, compares explanations and writes the report. The Python tools assemble chapters, check citations and generate Markdown, interactive HTML and an evidence matrix. The default report language is Chinese.
 
@@ -48,7 +52,7 @@ In a [simulated maintenance case](examples/service-delivery/report/research_repo
 
 In the simulated pilot, one report repeats the service desk figure, one excludes open tickets and one covers the previous month. The two remaining records give 92% and 86%. The team needs to reconcile the recovery timestamps before expanding the pilot.
 
-Open the [offline HTML](examples/source-check/report/research_report.html?raw=true) and move the threshold from 90% to 86%, then to 93%. The original recommendation stays visible. [Read the example](examples/source-check/report/research_report.md) · [Inspect the records](examples/source-check/records) · [Set a decision rule](references/source_comparison.md)
+Reports show the table, decision and sensitivity interval without requiring interaction. The [offline teaching example](examples/source-check/report/research_report.html?raw=true) opts into an additional slider using YAML `threshold_lab: true` for readers who request a what-if exercise. [Read the example](examples/source-check/report/research_report.md) · [Inspect the records](examples/source-check/records) · [Set a decision rule](references/source_comparison.md)
 
 <details>
 <summary>See the source comparison and interactive threshold</summary>
@@ -73,6 +77,15 @@ You need Git, [uv](https://docs.astral.sh/uv/), Python 3.13+ and an agent with w
 git clone https://github.com/brightbear2026/research-agent.git
 cd research-agent
 uv sync --locked
+uv run python tools/check_env.py --offline
+uv run python tools/export_diagrams.py --root examples/service-delivery deliverables/demo-figures
+```
+
+The demo exports four editable draw.io pages, D2 source files and a citation index to a new directory. Add `--render` for SVG and PNG with a local D2 installation. See [local tools](references/local_tools.md) for shared diagram definitions and searching saved sources.
+
+For web screenshots, custom HTML diagram captures and interactive browser tests, also run
+
+```bash
 uv run playwright install chromium
 uv run python tools/check_env.py
 ```
@@ -85,7 +98,7 @@ Open the **whole repository** and use one of the following prompts in the agent 
 | Codex / ChatGPT Work with workspace skills | `Use $deep-research-work to assess how support teams should measure AI-assisted labor savings. mode=regular` |
 | Hermes or another compatible host | Load [SKILL.md](SKILL.md) from the repository root. Keep the accompanying tools, templates and references. |
 
-Use `mode=plan` for a preliminary survey and outline, `mode=regular` for three review checkpoints or `mode=execution` for continuous work subject to host permissions. Set `depth=快速` for 3–5 chapters, `depth=标准` for 5–8 or `depth=深度` for 6–10 with additional verification.
+Use `mode=plan` for a preliminary survey and outline, `mode=regular` for three review checkpoints or `mode=execution` for continuous work subject to host permissions. Choose `depth=快速`, `depth=标准` (default) or `depth=深度` for stronger verification. New studies follow [adaptive research](references/adaptive.md). The lead model may revisit the plan while preserving the original decision, scope and evidence requirements. See the [simulated account review](examples/account-review/report.html?raw=true) and [three-way evaluation protocol](references/blind_trial.md).
 
 Reports are written to `projects/<topic>/report/research_report.html` and `research_report.md`. Inspect `data/citations.csv`, `evidence/evidence_matrix.csv`, `evidence/research_gaps.md` and `data/qc_debt.json` before using a conclusion. Automated checks cover evidence links and editing drift. A reviewer still needs to evaluate interpretation, recency and sample quality.
 
@@ -102,6 +115,15 @@ Chinese reports keep familiar English terms such as `token` for model usage and 
 Before drafting, try `uv run python tools/terminology.py --root projects/my-topic --suggest "AI 智能体" --suggest 安全运营`. Five domains offer 37 suggestions. Only `--personal` with `--suggest` reads a local `glossary.local.md`. The project glossary takes precedence. Editorial hints are advisory and never rewrite reports.
 
 For questions about mechanisms or root causes, register a [focus in the outline](references/analysis_review.md). A timeline or a vendor statement alone cannot justify choosing a cause. Authors must show the records, alternatives and a way to test their account. Reviewers still check the underlying sources.
+
+## Check what the reader actually asked
+
+Before research, record the original questions and your interpretation in the project brief. Keep the requested population, outcome and period separate from easier questions. For instance, a cache hit rate alone cannot establish a change in response time. The [worked example](references/synthesis.md) shows how to map each question to its chapter evidence. Run the first command before research and after outlining, and the second after assembly and editing.
+
+```bash
+uv run python tools/independent_review.py --root projects/my-topic --understanding
+uv run python tools/independent_review.py --root projects/my-topic --editorial
+```
 
 ## Compare real reports
 

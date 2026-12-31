@@ -12,7 +12,7 @@ manifest.csv 列（由 scaffold 生成表头）:
   - full=整页、viewport=视口（默认）、element=按 CSS selector 截区块、
   - pdf=下载 PDF 并渲染指定页（selector 填页码，如 "1" / "1-3" / "2,4"，默认第 1 页；多页纵向拼接）。
 - 成功 → 写真实 PNG，status=已截图。
-- 失败 → **绝不伪造**真实内容；写一张**明确标注的占位 PNG**（写明"截图占位/失败原因"），status=失败(占位)。
+- 首次失败会登记占位图。重拍失败保留原图和旧出处，状态仍记为失败。
 - local_path 只能写入项目 `images/`；PDF 与整页截图受文件大小、页数、像素、拼接高度和总任务截止时间限制。
 - 登录、验证码、付费墙、WAF、限流和资源超限分别记录；工具不会绕过访问控制。
 """
@@ -29,9 +29,9 @@ from datetime import date
 from pathlib import Path
 
 if __package__:
-    from .browser_runtime import ChromiumLaunchError, launch_chromium
+    from .browser_runtime import launch_chromium
 else:
-    from browser_runtime import ChromiumLaunchError, launch_chromium
+    from browser_runtime import launch_chromium
 
 FIGURES_COLS = [
     "fig_id", "title", "source_org", "source_doc", "url",
@@ -100,6 +100,8 @@ def failure_category(reason: str) -> str:
     for category in ("验证码", "登录要求", "付费墙", "WAF/访问控制"):
         if category in reason:
             return category
+    if "Chromium" in reason:
+        return "浏览器启动"
     if "HTTP 429" in reason:
         return "限流"
     if "超限" in reason or "截止时间" in reason:
@@ -403,19 +405,47 @@ def capture_pdf(
         Path(temp_name).unlink(missing_ok=True)
 
 
-def _needs_browser(manifest: list[dict], rows: dict[str, dict], force: bool) -> bool:
-    """只有存在待拍的网页行才需要 Chromium；纯 PDF 清单不启动浏览器。"""
-    for row in manifest:
-        fig_id = (row.get("fig_id") or "").strip()
-        if not re.fullmatch(r"FIG-\d{3,}", fig_id):
-            continue
-        if fig_id in rows and not force and rows[fig_id].get("status") == "已截图":
-            continue
-        cap = (row.get("capture") or "").strip().lower() or "viewport"
-        url = (row.get("url") or "").strip()
-        if not (cap == "pdf" or url.lower().endswith(".pdf")):
-            return True
-    return False
+def _is_pdf(row):
+    cap = (row.get("capture") or "").strip().lower()
+    url = (row.get("url") or "").strip()
+    return cap == "pdf" or url.partition("?")[0].partition("#")[0].lower().endswith(".pdf")
+
+
+def _location(row):
+    selector = (row.get("selector") or "").strip()
+    return f"PDF p.{selector or '1'}" if _is_pdf(row) else selector
+
+
+def _cached(row, rows, force, root):
+    fig_id = (row.get("fig_id") or "").strip()
+    old = rows.get(fig_id, {})
+    if force or old.get("status") != "已截图":
+        return False
+    if root is None:
+        return True  # Index-only preview, no filesystem supplied.
+    try:
+        path, rel = resolve_image_output(root, row.get("local_path") or "", fig_id)
+        return (old.get("local_path") == rel and old.get("url") == (row.get("url") or "").strip()
+                and old.get("page_or_location") == _location(row)
+                and path.is_file() and path.stat().st_size > 0)
+    except (OSError, ValueError):
+        return False
+
+
+def _needs_browser(manifest: list[dict], rows: dict[str, dict], force: bool, root=None) -> bool:
+    """只有存在待拍的网页行才需要 Chromium。纯 PDF 清单不启动浏览器。"""
+    return any(re.fullmatch(r"FIG-\d{3,}", (row.get("fig_id") or "").strip())
+               and not _is_pdf(row) and not _cached(row, rows, force, root) for row in manifest)
+
+
+def _browser_page(stack):
+    from playwright.sync_api import sync_playwright
+    p = stack.enter_context(sync_playwright())
+    browser = launch_chromium(p)
+    stack.callback(browser.close)
+    context = browser.new_context(viewport=VIEWPORT, user_agent=UA, locale="zh-CN")
+    stack.callback(context.close)
+    return context.new_page()
 
 
 def run(
@@ -440,91 +470,98 @@ def run(
     today = date.today().isoformat()
     ok = fail = skipped = 0
 
-    try:
-        with contextlib.ExitStack() as stack:
-            page = None
-            if _needs_browser(manifest, rows, force):
+    with contextlib.ExitStack() as stack:
+        page, browser_error = None, ""
+        if _needs_browser(manifest, rows, force, root):
+            try:
+                page = _browser_page(stack)
+            except Exception as exc:  # A missing driver or failed page setup must not block PDF rows.
+                browser_error = f"Chromium 无法启动：{exc}"
+                print(f"✗ {browser_error}", file=sys.stderr)
+
+        for row in manifest:
+            fig_id = (row.get("fig_id") or "").strip()
+            if not fig_id:
+                continue
+            if not re.fullmatch(r"FIG-\d{3,}", fig_id):
+                print(f"    ✗ 无效 fig_id（要求 FIG-###）：{fig_id!r}")
+                fail += 1
+                continue
+            try:
+                out_path, rel = resolve_image_output(
+                    root, row.get("local_path") or f"images/{fig_id}.png", fig_id
+                )
+                path_error = ""
+            except ValueError as exc:
+                out_path, rel = resolve_image_output(root, f"images/{fig_id}.png", fig_id)
+                path_error = f"路径安全检查失败: {exc}"
+            if not path_error and _cached(row, rows, force, root):
+                print(f"  ⊘ 跳过(已截图): {fig_id}")
+                skipped += 1
+                continue
+
+            url = (row.get("url") or "").strip()
+            cap = (row.get("capture") or "").strip().lower() or "viewport"
+            is_pdf = _is_pdf(row)
+            tag = "[PDF]" if is_pdf else ("[element]" if cap == "element" else "")
+            print(f"  → {fig_id} {tag} {url[:80]}")
+            captured, reason = False, ""
+            if path_error:
+                reason = path_error
+            elif time.monotonic() >= deadline:
+                reason = "截图总任务截止时间已到"
+            elif browser_error and not is_pdf:
+                reason = browser_error
+            else:
                 try:
-                    from playwright.sync_api import sync_playwright
-                except ImportError:
-                    sys.exit("✗ 未安装 playwright，请: uv add playwright && uv run playwright install chromium")
-                p = stack.enter_context(sync_playwright())
-                browser = launch_chromium(p)
-                stack.callback(browser.close)
-                context = browser.new_context(viewport=VIEWPORT, user_agent=UA, locale="zh-CN")
-                stack.callback(context.close)
-                page = context.new_page()
-
-            for row in manifest:
-                fig_id = (row.get("fig_id") or "").strip()
-                if not fig_id:
-                    continue
-                if not re.fullmatch(r"FIG-\d{3,}", fig_id):
-                    print(f"    ✗ 无效 fig_id（要求 FIG-###）：{fig_id!r}")
+                    out_path.parent.mkdir(parents=True, exist_ok=True)
+                    with tempfile.TemporaryDirectory(dir=out_path.parent) as temp:
+                        target = Path(temp) / out_path.name
+                        if is_pdf:
+                            captured, reason = capture_pdf(url, target, row.get("selector", ""), deadline)
+                        else:
+                            nav_ok, reason = capture_one(page, row)
+                            if nav_ok:
+                                captured, reason = do_screenshot(page, target, cap, row.get("selector", ""))
+                        if captured:
+                            target.replace(out_path)
+                except OSError as exc:
+                    captured, reason = False, f"截图文件写入失败：{exc}"
+            if not captured:
+                old = rows.get(fig_id, {})
+                if old.get("local_path") == rel and old.get("status") in {"已截图", "失败(保留原图)"} and out_path.is_file():
+                    # Never relabel an earlier successful capture with the new URL or date.
+                    old.update(status="失败(保留原图)", failure_category=failure_category(reason),
+                               failure_reason=reason[:1000])
                     fail += 1
+                    print(f"    ✗ {fig_id} 重拍失败，保留原图和原始出处")
                     continue
-                try:
-                    out_path, rel = resolve_image_output(
-                        root, row.get("local_path") or f"images/{fig_id}.png", fig_id
-                    )
-                    path_error = ""
-                except ValueError as exc:
-                    out_path, rel = resolve_image_output(root, f"images/{fig_id}.png", fig_id)
-                    path_error = f"路径安全检查失败: {exc}"
-                if fig_id in rows and not force and rows[fig_id].get("status") == "已截图":
-                    print(f"  ⊘ 跳过(已截图): {fig_id}")
-                    skipped += 1
-                    continue
+                make_placeholder(out_path, fig_id, reason.splitlines()[0][:160] if reason else "未知原因")
+                status = "失败(占位)"
+                fail += 1
+                print(f"    ✗ {status}: {reason.splitlines()[0] if reason else fig_id}")
+            else:
+                status = "已截图"
+                ok += 1
+                print(f"    ✓ {status} → {out_path}")
 
-                url = (row.get("url") or "").strip()
-                cap = (row.get("capture") or "").strip().lower() or "viewport"
-                is_pdf = cap == "pdf" or url.lower().endswith(".pdf")
-                tag = "[PDF]" if is_pdf else ("[element]" if cap == "element" else "")
-                print(f"  → {fig_id} {tag} {url[:80]}")
-                captured, reason = False, ""
-                if path_error:
-                    reason = path_error
-                elif time.monotonic() >= deadline:
-                    reason = "截图总任务截止时间已到"
-                elif is_pdf:
-                    captured, reason = capture_pdf(
-                        url, out_path, row.get("selector", ""), deadline
-                    )
-                else:
-                    nav_ok, reason = capture_one(page, row)
-                    if nav_ok:
-                        captured, reason = do_screenshot(page, out_path, cap, row.get("selector", ""))
-                if not captured:
-                    make_placeholder(out_path, fig_id, reason)
-                    status = "失败(占位)"
-                    fail += 1
-                    print(f"    ✗ {status}: {reason}")
-                else:
-                    status = "已截图"
-                    ok += 1
-                    print(f"    ✓ {status} → {out_path}")
-
-                rows[fig_id] = {
-                    "fig_id": fig_id,
-                    "title": row.get("title", ""),
-                    "source_org": row.get("source_org", ""),
-                    "source_doc": row.get("source_doc", ""),
-                    "url": row.get("url", ""),
-                    "publish_date": row.get("publish_date", ""),
-                    "access_date": today,
-                    "page_or_location": (f"PDF p.{row.get('selector', '1')}" if is_pdf else row.get("selector", "")),
-                    "supports_conclusion": row.get("supports_conclusion", ""),
-                    "is_primary_source": row.get("is_primary_source", ""),
-                    "local_path": rel,
-                    "status": status,
-                    "failure_category": "" if captured else failure_category(reason),
-                    "failure_reason": "" if captured else reason[:1000],
-                    "alternative_url": row.get("alternative_url", ""),
-                }
-
-    except ChromiumLaunchError as exc:
-        print(f"✗ {exc}", file=sys.stderr)
-        return 1
+            rows[fig_id] = {
+                "fig_id": fig_id,
+                "title": row.get("title", ""),
+                "source_org": row.get("source_org", ""),
+                "source_doc": row.get("source_doc", ""),
+                "url": row.get("url", ""),
+                "publish_date": row.get("publish_date", ""),
+                "access_date": today,
+                "page_or_location": _location(row),
+                "supports_conclusion": row.get("supports_conclusion", ""),
+                "is_primary_source": row.get("is_primary_source", ""),
+                "local_path": rel,
+                "status": status,
+                "failure_category": "" if captured else failure_category(reason),
+                "failure_reason": "" if captured else reason[:1000],
+                "alternative_url": row.get("alternative_url", ""),
+            }
 
     write_figures(figures_path, rows)
     print(f"\n汇总: 成功 {ok} / 失败 {fail} / 跳过 {skipped} | 索引: {figures_path}")

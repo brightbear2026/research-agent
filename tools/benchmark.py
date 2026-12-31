@@ -82,7 +82,7 @@ def evidence_metrics(chapters, citations, cutoff):
             if source_ids and source_ids == pinned:
                 located += 1
                 valid_ids.add(point["evidence_id"])
-        for claim in chapter["claims"]:
+        for claim in chapter.get("claims", []):
             claims += 1
             positive = set(claim.get("supporting_evidence_ids") or [])
             negative = set(claim.get("opposing_evidence_ids") or [])
@@ -150,6 +150,7 @@ def prepare(left: Path, right: Path, decision: str):
             "efficiency": efficiency(arm["usage"], brief.get("benchmark_budget")),
             "usage_digest": digest({"usage": arm["usage"]}),
         }
+    compare.same_rule(sides["left"]["analysis"], sides["right"]["analysis"])
     for field in ("question", "hypotheses", "focus"):
         if sides["left"]["analysis"].get(field) != sides["right"]["analysis"].get(field):
             raise ValueError("问题或竞争性解释已变化。请另立评测任务，不能按同题计算增量。")

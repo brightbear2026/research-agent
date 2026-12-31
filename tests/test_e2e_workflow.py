@@ -25,10 +25,34 @@ from tools.workflow_policy import (
 
 class EndToEndWorkflowTests(unittest.TestCase):
     def test_minimal_six_phase_execution_pipeline(self) -> None:
+        self.run_pipeline(False)
+
+    def test_adaptive_six_phase_execution_pipeline(self) -> None:
+        self.run_pipeline(True)
+
+    def test_synthesis_six_phase_execution_pipeline(self) -> None:
+        self.run_pipeline(True, original=True)
+
+    def run_pipeline(self, adaptive, original=False) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "project"
             scaffold(root, force=False, allowed_parent=root.parent)
+            defaults = json.loads((root / "sources/delivery_brief.json").read_text())
             (root / "sources/delivery_brief.json").write_text('{"p0_questions":{"ch01":["Q1"]},"glossary_required":true,"review_policy":"always","evidence_policy":"per_claim","semantic_review":true}')
+            if adaptive:
+                path = root / "sources/delivery_brief.json"
+                brief = json.loads(path.read_text())
+                brief.update(research_policy="adaptive", discovery_review=True, cross_source_review=True)
+                if original:
+                    brief = defaults
+                    brief["question_understanding"]["M1"] = {
+                        "intent": "describe", "reading": "按年度统计中国目标市场规模", "purpose": "核实目标市场总额",
+                        "terms": {"市场规模": "本次统计的全年金额"}, "near_miss": "某家公司的收入有多少？",
+                        "focus": {"市场规模": {"aliases": ["规模"], "proxies": ["公司收入"]}}}
+                    brief.update(questions=["市场规模是多少？"], p0_questions={"ch01": ["Q1"]},
+                                 p0_question_text={"ch01/Q1": "规模多大？"},
+                                 question_map={"M1": {"parts": ["ch01/Q1"], "intent": "describe", "visual": "text"}})
+                path.write_text(json.dumps(brief))
             glossary = root / "data/glossary.md"
             glossary.write_text(glossary.read_text() +
                                 "| Market Size | 本次测算的目标市场总额 | 市场规模 | | 市场大小 | 研究卡约定 |\n")
@@ -81,6 +105,7 @@ class EndToEndWorkflowTests(unittest.TestCase):
                 json.dumps(meta, ensure_ascii=False), encoding="utf-8"
             )
             state = update_chapter_status(state, "ch01", "completed")
+            save_state(root, state)
 
             with patch("sys.argv", ["merge.py", str(root), "--require-meta", "--depth", "快速"]):
                 self.assertEqual(merge(), 0)
@@ -100,6 +125,19 @@ class EndToEndWorkflowTests(unittest.TestCase):
             self.assertEqual(qc(root, final, True, True, "快速"), 1)
             form = prepare(root)
             form.update(mode="independent", author="甲", reviewer="乙")
+            if original:
+                self.assertIn("kickoff_questions", state)
+                self.assertIn("outline_synthesis", state)
+                self.assertTrue(state["kickoff_editorial_review"])
+                self.assertEqual(form["originals"]["M1"]["context"]["understanding"],
+                                 state["kickoff_understanding"]["M1"])
+                editor = form["originals"]["M1"]["editorial"]
+                self.assertTrue(editor["unchanged"])
+                editor.update(why="两份独立材料的统计范围一致",
+                              keep_reason="原句同时限定年份和中国市场，并说明两份材料统计范围一致。")
+                form["originals"]["M1"].update(status="answered", answer="目标市场规模为 10 亿元",
+                    limit="结论仍以所列时间和地域为限", assessment="只核实中国目标市场全年总额",
+                    visual_reason="单个读数，正文已说明口径")
             item = form["items"]["ch01/Q1"]
             self.assertEqual(state["outline_evidence_policy"], "per_claim")
             self.assertIs(state["outline_semantic_review"], True)
@@ -113,6 +151,8 @@ class EndToEndWorkflowTests(unittest.TestCase):
             self.assertEqual(qc(root, final, True, True, "快速"), 1)
             card = json.loads((root / "data/quality_scorecard.json").read_text())
             self.assertEqual(card["review"]["follow_up"][0]["question"], "ch01/Q1")
+            if original:
+                self.assertEqual(card["review"]["originals"]["M1"]["status"], "answered")
             item.update(verdict="supported", basis="original", source_index=0, reason="年度报告口径吻合",
                         alternative="排除仅统计部分地区的解释", change_if="原表勘误或口径变更",
                         search_for="", stop_when="")
@@ -152,6 +192,14 @@ class EndToEndWorkflowTests(unittest.TestCase):
                 ),
                 0,
             )
+
+            if adaptive:
+                before = draft.read_bytes()
+                draft.write_bytes(before + b" ")
+                self.assertEqual(acceptance(root)[0], "qc_stale")
+                self.assertEqual(qc(root, final, True, True, "快速"), 1)
+                self.assertIn("重新组装", (root / "data/quality_scorecard.json").read_text())
+                draft.write_bytes(before)
 
             # A fresh review cannot authorize changing an already frozen recommendation.
             reviewed = review_file.read_bytes()

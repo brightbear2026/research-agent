@@ -39,3 +39,9 @@ trial-result.html
 # Workstation-only synchronization paths and transient editor probe
 /tools/sync_to_obsidian.sh
 /.claude/.write-test
+
+# Local three-way evaluations
+blind-*.json
+
+# Local renderer cache
+.diagram-render-cache.json

@@ -125,3 +125,17 @@ def independent_source_groups(sources: list[dict]) -> list[list[dict]]:
     for index in sorted(known):
         groups.setdefault(root(index), []).append(sources[index])
     return list(groups.values())
+
+
+def background_sources(names, chapters, citations):
+    """Follow registered producers and republication chains before evaluating a claim."""
+    aliases = {re.sub(r"\s+", "", a).casefold() for a in names}
+    if not aliases:
+        return set()
+    sources = [s for chapter in chapters for s in chapter.get("sources", [])]
+    orgs = {canonical_url_key(r.get("url") or ""): r.get("author_org") for r in citations}
+    def matches(source):
+        values = [source.get("organization"), source.get("author_org"), source.get("independence_group"),
+                  orgs.get(canonical_url_key(source.get("url") or ""))]
+        return any(alias in re.sub(r"\s+", "", str(name)).casefold() for name in values if name for alias in aliases)
+    return {id(s) for group in independent_source_groups(sources) if any(map(matches, group)) for s in group}

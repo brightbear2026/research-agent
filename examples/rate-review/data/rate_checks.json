@@ -1,0 +1,17 @@
+[
+  {
+    "kind": "mix",
+    "metric": "解决率（按工单，5月跟踪30天，6月跟踪7天）",
+    "sources": ["1"],
+    "before": {"简单": {"yes": 27, "total": 30}, "复杂": {"yes": 43, "total": 70}},
+    "after": {"简单": {"yes": 68, "total": 80}, "复杂": {"yes": 12, "total": 20}},
+    "expected": {"before": "70%", "after": "80%", "adjusted": "67.5%"}
+  },
+  {
+    "kind": "bounds",
+    "metric": "退款后投诉率（按退款单，每单一次）",
+    "sources": ["2"],
+    "counts": {"yes": 1, "no": 3, "unknown": 1},
+    "expected": {"known": "25%", "low": "20%", "high": "40%"}
+  }
+]

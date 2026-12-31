@@ -2,6 +2,14 @@
 
 [返回项目首页](../README.md) · [公开样稿](../examples/helpdesk/README.md) · [完整交付约定](../references/report_delivery.md)
 
+## 4.2 新课题
+
+先读[原题与终稿复核](../references/synthesis.md)。直接提出研究问题即可，主笔负责将它们映射到章节和图表。想复盘既有研究，可运行 `uv run python tools/inquiry.py --root projects/my-topic`。旧稿不需要重新组装。已登记竞争性假设时，增加 `--background "机构名"` 可以查看移除该机构材料后哪些判断需要重新审视。
+
+## 自主研究
+
+[自主研究](../references/adaptive.md)说明如何在新证据出现时重开一章、按预算选取最有用的下一步，以及在交付前复核关键推断。已有课题无需迁移。[三组盲评](../references/blind_trial.md)提供单独的研究效果评估办法。
+
 ## 安装与排障
 
 先完成[快速开始](../README.md#快速开始)。命令均在仓库根目录执行。只想体验报告时，下载样稿即可，无需安装浏览器驱动。
@@ -12,7 +20,7 @@
 | 没有可用的搜索、命令或文件工具 | 检查宿主的模型和工具配置。仓库提供工作流与程序，不包含模型或联网服务。 |
 | Python 版本或依赖不一致 | 运行 `uv python install 3.13`，再运行 `uv sync --locked --python 3.13`。 |
 | Chromium 缺失或版本不匹配 | 在同一环境中运行 `uv run playwright install chromium`，再执行 `uv run python tools/check_env.py`。Linux 上可改用 `uv run playwright install --with-deps chromium`。 |
-| macOS 出现 `MachPortRendezvousServer … Permission denied (1100)` | 当前进程无法注册浏览器通信服务。在允许浏览器启动的本机终端或 CI 环境运行浏览器验收。仅重新下载 Chromium 通常无助于解决权限问题。 |
+| macOS 出现 `MachPortRendezvousServer … Permission denied (1100)` | 当前进程无法注册浏览器通信服务。在允许浏览器启动的本机终端或 CI 环境运行浏览器验收。可先用 `--offline` 验证本地交付。仅重新下载 Chromium 通常无助于解决权限问题。 |
 | HTML 在 GitHub 上只显示源码 | 点击文件页的 Download raw file，下载到本地后用浏览器打开。 |
 | 导出单文件时提示依赖资源 | 将外部图片或 Mermaid 图转为项目 `images/` 中的静态图，保留标注，更新正文并重新渲染、验收。 |
 
@@ -93,6 +101,7 @@ node tools/search_research.cjs 试点 --kind claim --quality pass --brief
 
 | 命令 | 用途 |
 | --- | --- |
+| `uv run python tools/check_env.py --offline` | 实测本地 HTML、统计图和关系图导出。见[本地工具](../references/local_tools.md) |
 | `uv run python tools/check_env.py --skip-smoke` | 静态检查依赖与 Chromium 安装位置 |
 | `uv run python -m tests core` | 无需启动浏览器的测试 |
 | `uv run python -m tests browser` | 真实浏览器、图表、报告交互与窄屏验收 |

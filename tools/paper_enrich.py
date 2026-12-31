@@ -41,8 +41,9 @@ import httpx
 
 ARXIV_DOI_RE = re.compile(r"^10\.48550/arxiv\.(\S+)$", re.IGNORECASE)
 ARXIV_URL_RE = re.compile(r"arxiv\.org/(?:abs|pdf)/([0-9]{4}\.[0-9]{4,5})(?:v\d+)?", re.IGNORECASE)
-DOI_URL_RE = re.compile(r"(?:doi\.org|dx\.doi\.org)/(10\.\S+)", re.IGNORECASE)
-DOI_FIELD_RE = re.compile(r"(10\.\d{4,9}/\S+)", re.IGNORECASE)
+_DOI = r"""(10\.\d{4,9}/[^\s\]，。、；：！？“”‘’（）【】《》#?"]+)"""
+DOI_URL_RE = re.compile(r"doi\.org/" + _DOI, re.IGNORECASE)
+DOI_FIELD_RE = re.compile(r"(?<!\d)" + _DOI, re.IGNORECASE)
 CROSSREF_API = "https://api.crossref.org/works"
 ARXIV_API = "https://export.arxiv.org/api/query"
 S2_API = "https://api.semanticscholar.org/graph/v1/paper/search"
@@ -108,12 +109,18 @@ def extract_identifiers(row: dict[str, str]) -> tuple[str, str]:
     """从行内提取 (doi, arxiv_id)。arXiv DOI 折算成 arXiv ID 交给 arXiv API。"""
     doi = ""
     for source in (row.get("doi") or "", row.get("url") or ""):
-        if ARXIV_DOI_RE.match(source.strip()):
-            return "", ARXIV_DOI_RE.match(source.strip()).group(1)
         for pattern in (DOI_URL_RE, DOI_FIELD_RE):
             match = pattern.search(source)
             if match:
                 doi = match.group(1).rstrip(".,;")
+                # Remove only unmatched Markdown delimiters, not pairs in a DOI.
+                for left, right in (("(", ")"), ("<", ">")):
+                    extra = doi.count(right) - doi.count(left)
+                    if extra > 0 and doi.endswith(right):
+                        trailing = len(doi) - len(doi.rstrip(right))
+                        doi = doi[:-min(extra, trailing)].rstrip(".,;")
+                if arxiv := ARXIV_DOI_RE.fullmatch(doi):
+                    return "", arxiv[1]
                 break
         if doi:
             break

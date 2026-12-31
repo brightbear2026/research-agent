@@ -1,7 +1,7 @@
 ---
 name: deep-research
 description: "Use when user requests systematic deep research on a topic. Six-phase pipeline (kickoff → survey → outline → chapter research → assembly and editing → delivery) producing Markdown+HTML dual-format reports with evidence matrices. Enforces no-fabrication red lines, source tiering, claim-ledger audits, workflow modes, and real screenshots. Hermes entry point for research-agent."
-version: 3.12.0
+version: 4.2.0
 author: Hermes Agent (ported from brightbear2026/research-agent)
 license: MIT
 platforms: [linux, macos, windows]
@@ -16,11 +16,15 @@ metadata:
 > **Platform note**: This `SKILL.md` is a Hermes-platform port of the research-agent project.
 > Claude Code uses `.claude/commands/deep-research.md`. Codex uses `.codex/skills/deep-research-work/SKILL.md` or `.agents/skills/deep-research/SKILL.md`.
 > This file adapts the workflow for Hermes-specific tooling (`delegate_task`, `hermes chat -t file`, `clarify`).
-> For shared workflow rules, follow `CLAUDE.md`, `.claude/commands/deep-research.md` and `references/report_delivery.md`. See [release notes](CHANGELOG.md) for changes in 3.12.0.
+> For shared workflow rules, follow `CLAUDE.md`, `.claude/commands/deep-research.md` and `references/report_delivery.md`. See [release notes](CHANGELOG.md) for changes in 4.2.0.
 
-Six-phase deep research pipeline that produces Markdown + HTML dual-format reports with evidence matrices, claim-ledger audits, and workflow state machine. Domain: tech/industry. Enforces strict no-fabrication red lines, source tiering (A/B/C/D), cross-verification, claim-ledger drift detection, and real Playwright screenshots.
+Six-phase deep research pipeline that produces Markdown + HTML dual-format reports with evidence matrices, claim-ledger audits, and workflow state machine. Choose methods per question. The bundled source rubric defaults to technology and industry. Enforces strict no-fabrication red lines, source tiering (A/B/C/D), cross-verification, claim-ledger drift detection, and real Playwright screenshots.
 
 研究质量协议：分章前读取 `references/research_quality.md`，将研究卡问题、实际检索结果及原文位置写入章节元数据。最终 QC 自动生成 `data/quality_scorecard.json`；按核心缺口补研并遵守既有预算，不把记录覆盖率当成事实正确率。
+
+## Research lead
+
+Read `references/adaptive.md` and `references/synthesis.md` at kickoff. Preserve `questions` before advancing, bind the exact priority questions in `p0_question_text` and `question_map` at outline time, and review `originals` and `decision_checks` for every new report, including quick studies. Prioritize questions that could change the decision. Reopen affected chapters via `tools/workflow_policy.py replan` on new evidence. For adaptive studies run `tools/inquiry.py --root projects/<slug> --drafts` before synthesis. Check rival explanations, assumptions, cross-chapter source reuse and remaining resources. Resolve `challenges` in the review before delivery. Preserve the original decision and evidentiary requirements.
 
 ## When to Use
 
@@ -35,10 +39,10 @@ Don't use for: quick factual lookups, single-question answers, or research that 
 This skill's tools require `uv`. Before first use, verify:
 
 ```bash
-cd <skill_dir> && uv sync --locked && uv run playwright install chromium
+cd <skill_dir> && uv sync --locked && uv run python tools/check_env.py --offline
 ```
 
-Check environment with:
+For web screenshots, custom HTML-to-PNG exports or interactive browser tests, also run `uv run playwright install chromium` and verify browser startup.
 ```bash
 cd <skill_dir> && uv run python tools/check_env.py
 ```
@@ -99,11 +103,14 @@ cd <skill_dir> && uv run python tools/check_env.py
 4. Scaffold: `cd <skill_dir> && uv run python tools/scaffold.py projects/<slug>`
 5. Initialize workflow state machine: `uv run python tools/workflow_policy.py init --root projects/<slug> --mode <mode>`
 6. Check whether this harness exposes the `diagram-design` skill. If available, write the selected/saved profile to `projects/<slug>/.diagram-design` (otherwise `profile: default`). If unavailable, record a Mermaid fallback and continue without a new checkpoint.
+   Use `references/optional_skills.md` to select capabilities only when relevant. No additional skill is required. Only use trusted, explicitly supplied script directories. Check a sample with `tools/skill_support.py` before relying on local add-ons. Preserve the built-in path on failure.
 7. Create todo list with phases 1-6, mark phase 1 in_progress.
 
 ## Phase 1: Research Kickoff
 
 Apply the “阶段一的需求澄清” section of `CLAUDE.md` before expanding the topic into research questions. Use the selected mode's interview policy. Put the resulting brief at the top of the kickoff record.
+
+For new studies, fill `question_understanding` in `sources/delivery_brief.json` alongside the verbatim questions. Follow `references/synthesis.md`. State your interpretation, the reader’s purpose, the main intent, ambiguous terms, essential phrases and one nearby question that would miss the point. Identify any assumed scope or horizon to the reader. Run `uv run python tools/independent_review.py --root projects/<slug> --understanding` before research and at outline review. Reuse the existing confirmation schedule.
 
 Write output to `sources/stage1_kickoff.md`:
 1. Topic definition & boundaries.
@@ -111,7 +118,7 @@ Write output to `sources/stage1_kickoff.md`:
 3. **Glossary**. Follow `references/terminology.md` and fill the six-column table in `data/glossary.md` before chapter research. Preserve `glossary_required` in the delivery brief. Prefer terms familiar to the intended readers. Retain widely used English when clearer, including lowercase token for model usage and pricing. Explain terms briefly when needed. Keep authentication terms distinct. Use a separate row for each sense. Every researcher reads the project glossary and proposes additions to the lead writer. Keep quotes, code and product names intact.
 
    For relevant topics, use `uv run python tools/terminology.py --root projects/<slug> --suggest 安全运营` before delegating. Select matching domains from `references/terminology.md`. Confirm each sense against the source and current usage. Use `--personal` only at the user's request. Treat style hints as editorial advice, preserving uncertainty, product names and quotations.
-4. **≥15 research questions**, categorized.
+4. Develop research questions that can change the decision. Select the method and chapter count accordingly.
 5. Chinese+English keyword matrix.
 6. Search strategy, expected source types, research risks.
 
@@ -133,7 +140,8 @@ Read the Phase 2 source dimensions from the canonical `.claude/commands/deep-res
    When a decision hinges on how or why something happened, register `focus` as `mechanism` or `root_cause` under the relevant decision. Assign stages to chapters. Record each observation's `stage` and `method`, and a separate `verification` plan per decision. Follow `references/analysis_review.md`. Leave the decision unresolved if there is only chronology or testimony. Verify the underlying records and rival explanations before drawing conclusions.
 3. Map each must-answer question from the kickoff brief to its chapter. Before advancing, set `p0_questions` in `sources/delivery_brief.json` to a mapping such as `{"ch01":["Q1"]}`. Follow `references/research_quality.md` for chapter P0 answers, evidence gaps and role notes. Carry its acceptance criteria into the research card. In plan mode, resolve outstanding choices at outline confirmation and apply corrections before stopping. Each chapter lists: reader question, one-line conclusion, role, dependencies, delivery format, evidence needed.
 4. Compile typed search tasks per chapter into `sources/stage3_search_tasks.yaml`: `explore` (chapter exploration) / `refute` (counter-evidence & limitations) / `pin` (must-cite primary source — trace back to the original paper introducing the method/dataset/metric, not secondhand retellings). Each task carries `task_id / focus / expected evidence`; Phase 4 registers them into chapter `search_tasks`.
-5. Read `references/report_visuals.md`. Plan a visual for each material comparison, change, flow or decision where evidence permits. Put the cited figure caption and source table together in the chapter draft. Preserve both in editing. Use a single overview in the synthesis if it clarifies the decision. Never force unlike metrics onto one scale. Native figures require no image files or manifest entries.
+5. Read `references/report_visuals.md` and `references/local_tools.md`. Use `tools/read_source.py` to locate passages in saved sources and verify the original context. When several views describe the same relations, the lead can maintain `data/visual_model.json` inside the study and assign cited view IDs. For editable figures, run `tools/export_diagrams.py` against the finished report. Plan a visual for each material comparison, change, flow or decision where evidence permits. Put the cited figure caption and source table together in the chapter draft. Preserve both in editing. Use a single overview in the synthesis if it clarifies the decision. Never force unlike metrics onto one scale. Native figures require no image files or manifest entries.
+   Check `pdf_coverage` for potentially missed pages even when excerpts match. When comparable counts exist, compute a fixed-mix rate or bounds for missing outcomes using `data/rate_checks.json` and `tools/rate_checks.py` after citation numbering. Register the displayed values and check the source counts. Do not infer counts from rounded percentages.
    For delivery chains, control versus execution, ordered messages, or causal claims use the native relationship tables in that guide. Keep shared nodes consistent across diagrams. Mark observational associations and hypotheses explicitly.
    Plan Diagram Design only when a relationship, architecture, flow, timeline, quadrant, or competitive landscape is materially clearer than prose/table. Usually cap at two per chapter and record `fig_id`, visual type, size, detail, profile, source IDs, and supported claim IDs.
 
@@ -159,6 +167,8 @@ Keep `cross_source_review` enabled for new projects. Look for evidence against e
 
 ## Phase 5: Deterministic Assembly + Editor
 
+Keep `editorial_review` enabled for new projects. After merging and again after editing, run `uv run python tools/independent_review.py --root projects/<slug> --editorial`. Check each reader question in isolation. In the existing review form identify the visible reasoning and, when requested, implications alongside the answer and limits. Explain an unchanged passage or a retained flagged expression. Follow `references/independent_review.md`. No rewrite quota applies.
+
 Keep `discovery_review` enabled for new projects. Before assembly run `uv run python tools/discovery.py --root <project> --drafts`. Read `references/discovery.md`. Follow up on P0 gaps even if a separate list ranked them lower. Check conflicting figures and staffing assumptions. Change source type and log the actual search route. If access is limited, state the constraint. Use `decision_response` to compare actions and specify what would change the choice. Keep inferences, peer practice, and hypothetical estimates separate from verified facts.
 
 Read `references/report_delivery.md` and complete the cross-chapter synthesis before freezing claims. For registered analysis questions, prepare `data/analysis_review.json` and insert the corresponding marker on its own line in the synthesis. Retain unresolved alternatives when evidence cannot distinguish them. For registered subquestions, bind observations through `addresses` and record the mechanism, alternative and test in `checks`. Lead with the primary decision and retain its evidence boundaries. Keep the entire generated analysis in order.
@@ -179,6 +189,9 @@ cd <skill_dir> && uv run python tools/diagram_assets.py projects/<slug>/data/dia
 ```
 
 ### Step 3: Editor (TOOL-LEVEL ISOLATED — critical red line)
+
+If the host exposes a trusted Chinese style guide such as `no-ai-style-writing`, pass relevant prose guidance only at this stage. Keep the editor file-only. The coordinator may run the optional advisory check in `references/optional_skills.md` after editing. Preserve source wording, terminology, numbers, limits and attribution.
+
 ```bash
 hermes chat -q "<contents of .claude/agents/report-editor.md plus the project path>" -t file --yolo
 ```
@@ -299,7 +312,7 @@ Depth-based length is advisory. Explicit character bounds are checked against th
 
 8. **Researcher subagent timeout** — split large chapters or self-complete when Phase 2 data is sufficient.
 
-9. **Chromium startup** — run `uv run python tools/check_env.py` before starting. Install missing builds with `uv run playwright install chromium`. For permission failures, see the [troubleshooting guide](docs/guide.md#安装与排障).
+9. **Chromium startup** — run `uv run python tools/check_env.py` before browser-dependent steps. Install missing builds with `uv run playwright install chromium`. For permission failures, see the [troubleshooting guide](docs/guide.md#安装与排障).
 
 10. **Workflow state machine** — always call `workflow_policy.py advance` after each phase. Use `register-chapters` in Phase 4. Exit code 3 = needs_confirmation; return `stop` = must halt.
 
