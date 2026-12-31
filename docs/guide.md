@@ -68,6 +68,24 @@ uv run python tools/export_report.py projects/my-topic deliverables/my-topic.htm
 
 项目版使用相对路径，发送时需保留相邻的 `images/`。第三条导出的副本将引用的 PNG、JPEG、GIF 和 WebP 嵌入 HTML，适合单独转发。打开原始网站仍需联网。检查原始长截图和链接是否适合目标读者。
 
+## 编辑后如何核对结论
+
+在仓库根目录运行离线演示，无需创建课题。演示使用模拟的工时记录，展示检查工具如何发现增减方向写反、样本范围扩大和指标替换。
+
+```bash
+uv run python tools/independent_review.py --demo
+```
+
+复核自己的报告时，将 `my-topic` 换成实际课题目录名。下面三条命令均为只读检查，分别在相应阶段使用。
+
+| 阶段 | 命令 | 核对内容 |
+| --- | --- | --- |
+| 启动及大纲 | `uv run python tools/independent_review.py --root projects/my-topic --understanding` | 对照原话、研究者的理解和分章问题，确认对象、范围和指标一致。 |
+| 组装及编辑 | `uv run python tools/independent_review.py --root projects/my-topic --editorial` | 对照原题、组装稿和现稿，确认开头直接回答问题，理由和限制清楚。 |
+| 交付前 | `uv run python tools/independent_review.py --root projects/my-topic --scan` | 核对引用摘录与报告中的数字、方向和对象。加上 `--decision D1` 可只检查指定判断。 |
+
+工具只提示需要核实的内容。按[逐题复核说明](../references/synthesis.md)和[原文复核说明](../references/independent_review.md)回看材料，再决定补证据、修改结论或保留原文。
+
 ## 交付前看什么
 
 - 先核对 `report/research_report.md` 中的判断、限制和改判条件。正文修改应从 Markdown 和对应证据开始，再生成 HTML。
