@@ -18,6 +18,11 @@ class ReviewTests(unittest.TestCase):
         self.brief = json.loads((self.root / "sources/delivery_brief.json").read_text())
         self.assertEqual(self.brief["review_policy"], "standard")
         self.assertIs(self.brief["semantic_review"], True)
+        # These fixtures exercise the 4.0 contract. The current scaffold is run in test_e2e_workflow.
+        self.assertTrue(self.brief.pop("synthesis_review"))
+        self.assertTrue(self.brief.pop("editorial_review"))
+        self.assertEqual(self.brief.pop("question_understanding"), {})
+        (self.root / "sources/delivery_brief.json").write_text(json.dumps(self.brief))
         self.chapter = recorded_chapter()
         self.q = self.chapter["research_questions"][0]
         self.q.update(priority="P0", answer="市场规模为 10 亿元")
@@ -48,7 +53,22 @@ class ReviewTests(unittest.TestCase):
                              reason="与规模表本期列一致", verdict="supported" if self.q["status"] == "answered" else "limited")
         return form
 
-    def test_new_project_defaults_and_legacy_compatibility(self):
+    def test_adaptive_challenge_requires_review_even_in_quick_mode(self):
+        body = "有人认为名单没有变化，说明现有客户更好。初筛记录没有保存落选原因，现有材料无法区分两种解释。"
+        (self.root / "report/research_report.md").write_text(body)
+        self.assertTrue(self.check(depth="快速")["errors"])
+        form = self.filled()
+        self.assertTrue(self.check(form)["errors"])
+        challenge, = form["challenges"].values()
+        challenge.update(verdict="rework", test="查看候选人名单", if_false="重新初筛")
+        self.assertTrue(self.check(form)["follow_up"])
+        challenge.update(verdict="bounded", alternative="名单可能受到例外保护",
+                         if_true="复核例外理由", basis="初筛记录没有保存落选原因")
+        self.assertFalse(self.check(form)["errors"])
+        challenge["context"]["passage"] = "替换原句"
+        self.assertTrue(self.check(form)["errors"])
+
+    def test_v40_defaults_and_legacy_compatibility(self):
         self.assertTrue(self.check()["errors"])
         self.assertTrue(self.check(depth="深度")["errors"])
         self.assertFalse(self.check(depth="快速")["errors"])

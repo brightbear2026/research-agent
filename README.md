@@ -1,6 +1,6 @@
 # research-agent
 
-**把一个研究问题做成一份能追到原文、经得起追问的报告。**
+**让最强的 AI 自主发现问题、检验解释，交付一份能追到原文、经得起追问的研究报告。**
 
 [English](README.en.md) · [下载正式版](https://github.com/brightbear2026/research-agent/releases/latest) · [在线读样稿](examples/helpdesk/report/research_report.md) · [下载 HTML 样稿](examples/helpdesk/report/research_report.html?raw=true) · [快速开始](#快速开始) · [使用指南](docs/guide.md) · [更新记录](CHANGELOG.md)
 
@@ -8,6 +8,28 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-286252)](LICENSE)
 
 把这个仓库放进 **Claude Code、Codex 或 Hermes**，用一句话发起研究。你选定读者、问题和范围，智能体负责检索、交叉核对和写作，仓库里的工具负责整理引用、检查证据、生成 Markdown 和可交互的 HTML。
+
+## 4.2.0　读者问的和报告回答的是同一个问题吗？
+
+读者问“派单快了，设备能早多久复机？”如果报告只说“派单平均快了 6 分钟”，就漏掉了最重要的一步。备件没到，维修仍然开不了工。要算出设备少停了多久，还得核对报修和复机时间。
+
+4.2.0 在检索前核对对问题的理解，在大纲中逐题安排调查，交稿前再把原话与结论放在一起复核。摘要先回答原题，解释关键术语。证据只够回答一部分时，写明还缺什么、哪些判断会因此改变。[查看复核方法](references/synthesis.md)
+
+**欢迎试用**　把[重点客户案例](examples/account-review/question.md)里的题目和四份模拟材料交给你常用的模型。不用联网查资料。看看报告是否同时回答了“要不要明年强制更换至少 10% 的重点客户”和“高管每季度的 120 小时怎么分配”。如果报告漏答、换了指标或有图看不懂，欢迎[提交脱敏反馈](https://github.com/brightbear2026/research-agent/issues/new?template=report-feedback.md)。
+
+### 每章都写完了，读者的问题答全了吗？
+
+一篇技术综述可以说明哪些团队采用了新方法。要回答效果是否更好，还需比较相同条件下的实际结果。研究报告可以同时包含两类问题，并分别给出有依据的答案和仍待验证的判断。
+
+新课题按原题选择研究方法，区分直接观察、背景和类比。证据矩阵展示哪些发现支持哪些解释，决策图与正文逐条核对必要条件。没有合适的图时可以选表格或文字。旧课题支持只读复盘。
+
+[七类问题与完整示例](references/synthesis.md) · [图形选择与证据矩阵](references/report_visuals.md)
+
+### 名单两年没变，应该强制换掉 10% 的重点客户吗？
+
+连续两年没有换人，既可能是选得准，也可能是现有客户受到优待。名单内外的回款增速相差 8 个百分点，给入选客户更多支持究竟起了多大作用？打开[离线模拟报告](examples/account-review/report.html?raw=true)调整原有差距，看看判断在哪种情况下会改变。[查看原题与四份材料](examples/account-review/question.md)
+
+新课题允许主研究员根据证据调整计划，保留原问题和判断标准。独立来源、引用与复核要求继续执行。固定题量和章节配额不再决定研究深度。[自主研究指南](references/adaptive.md) · [三组盲评方法](references/blind_trial.md)
 
 ## 先看一个问题
 
@@ -55,7 +77,7 @@
 
 同一试点的五份模拟材料给出了 92%、92%、86%、96% 和 94%。第二份转载第一份，第四份只算已结单工单，第五份统计的是上个月。剩下的服务台和设备班组，对“复机时间”各有一套记录。
 
-打开[离线 HTML](examples/source-check/report/research_report.html?raw=true)，把模拟门槛从 90% 拖到 86%，再调到 93%。两份记录从意见相反变为都达标，再变为都未达标。报告保留原门槛，提示下一步按工单号核实两个时间戳。
+按事先约定的 90% 门槛，一份达标，一份未达标。先按工单号核实复机时间，再决定能否推广。正式报告默认用静态图表交代差异与判断。[离线教学示例](examples/source-check/report/research_report.html?raw=true)另外开启了门槛试算，读者可自行验证哪些取值会改变判断。
 
 [在线读案例](examples/source-check/report/research_report.md) · [核对五份模拟原文](examples/source-check/records) · [给自己的研究设置决策门槛](references/source_comparison.md)
 
@@ -80,12 +102,26 @@
 
 ### 1. 准备环境
 
-生成自己的报告需要 Git、[uv](https://docs.astral.sh/uv/)、Python 3.13 或更新版本，以及一个能检索网页、读写项目文件和执行命令的智能体。模型、联网搜索能力和相应费用由你使用的宿主提供。以下命令安装项目工具并检查截图能力。
+生成自己的报告需要 Git、[uv](https://docs.astral.sh/uv/)、Python 3.13 或更新版本，以及一个能检索网页、读写项目文件和执行命令的智能体。模型、联网搜索能力和相应费用由你使用的宿主提供。下面先验证本地 HTML、统计图和关系图导出。
 
 ```bash
 git clone https://github.com/brightbear2026/research-agent.git
 cd research-agent
 uv sync --locked
+uv run python tools/check_env.py --offline
+```
+
+额外的 Skill 都是可选项。[按任务选择工具](references/optional_skills.md)介绍了中文编辑、架构图检查与离线 SVG 导出。想看看工单解决率为什么从70%升到80%，两类工单的解决率却都下降了，可以运行 `uv run python tools/rate_checks.py --root examples/rate-review`。这个模拟案例也演示了如何计算记录不全时的投诉率范围。
+
+要给汇报材料配图，可直接试用下面的公开案例。输出目录是新建的，包含四页可编辑的 draw.io 图稿、D2 源文件和逐图来源索引。已安装 D2 时可加 `--render` 同时生成 SVG 和 PNG。[查看资料筛选和跨图核对方法](references/local_tools.md)
+
+```bash
+uv run python tools/export_diagrams.py --root examples/service-delivery deliverables/demo-figures
+```
+
+需要真实网页截图、自定义 HTML 图稿转 PNG 或浏览器交互验收时，再安装并检查 Chromium。
+
+```bash
 uv run playwright install chromium
 uv run python tools/check_env.py
 ```
@@ -124,7 +160,7 @@ Linux 缺少浏览器系统库时，可用 `uv run playwright install --with-dep
 | 随时校准研究方向 | `mode=regular` | 启动、广泛调研、大纲之后分别确认，默认模式 |
 | 已有明确范围，希望连续执行 | `mode=execution` | 仓库流程不设确认点，宿主权限和网站访问限制仍生效 |
 
-研究深度可选 `depth=快速`（3–5 章）、`depth=标准`（5–8 章，默认）或 `depth=深度`（6–10 章，增加反例检索和原文核验）。先用小课题估计时间和模型消耗。
+研究深度可选 `depth=快速`（先核实主要事实）、`depth=标准`（默认，交叉核对）或 `depth=深度`（加强反例检索、机制分析与原文核验）。章节数由研究问题决定。先用小课题估计时间和模型消耗。
 
 每个课题写入独立的 `projects/<课题名>/`。完成后先打开 `report/research_report.html`。
 
@@ -154,7 +190,25 @@ uv run python tools/terminology.py --root projects/my-topic --drafts
 
 内置 37 组候选表达，另可选择企业销售、半导体与算力、财务与经营。命令只读。编辑建议会标明所在行，方便核对“赋能”具体指什么操作，或“设计目标”是否被误写成实际效果。
 
+## 怎样发现报告答偏了
+
+读者问“同一负载下，新版能缩短响应时间吗？”只查到缓存命中率提高，能解释一种可能原因，还得测量实际响应时间。新课题会保留读者原话、主笔的理解和容易混淆的问题。确认大纲时核对分章问题，交付前再检查摘要是否直接回答了原题。
+
+```bash
+uv run python tools/independent_review.py --root projects/my-topic --understanding
+```
+
+主笔填好启动记录后即可只读查看。大纲登记后还会展示每道原题关联的分章问题。填写示例见[从原始问题到报告结论](references/synthesis.md)。
+
 ## 编辑后如何核对结论
+
+想知道只看摘要能否理解结论，可以在已经组装的课题上运行下面的只读检查。将 `my-topic` 换成课题目录名。
+
+```bash
+uv run python tools/independent_review.py --root projects/my-topic --editorial
+```
+
+工具把每道原题的组装稿开头、现稿段落和待核对的说法放在一起。新课题在终检前还要指出答案、理由和限制分别写在哪里。保留原文时说明理由，改动标点和引用编号不会被算作改写。详见[总编辑复核](references/independent_review.md#总编辑如何检查读者能否复述结论)。
 
 假设原始记录只写了一句话，“试点期间总工时减少 10%”。让报告改写这句话，数字都对，含义却可能变化。无需创建课题就能在本地试一次。
 

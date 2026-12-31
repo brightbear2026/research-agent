@@ -1,0 +1,39 @@
+{
+  "nodes": {
+    "policy": "权限服务", "shift": "调度中心", "terminal": "现场终端", "desk": "值班台",
+    "gateway": "工单网关", "dispatch": "派单服务", "stock": "备件库", "team": "维修班组"
+  },
+  "edges": {
+    "grant": ["policy", "gateway", "下发权限"],
+    "assign": ["shift", "dispatch", "配置班次"],
+    "report": ["terminal", "gateway", "上报故障"],
+    "manual": ["desk", "gateway", "人工补报"],
+    "forward": ["gateway", "dispatch", "转交工单"],
+    "check": ["dispatch", "stock", "查询库存"],
+    "notify": ["dispatch", "team", "发送通知"],
+    "empty": ["stock", "dispatch", "暂无现货"],
+    "wait": ["dispatch", "team", "通知待料"],
+    "waiting": ["dispatch", "gateway", "工单待料"],
+    "receipt": ["gateway", "terminal", "已受理"]
+  },
+  "views": {
+    "overview": {
+      "kind": "架构图",
+      "title": "两个入口共用工单网关，派单服务按班次选择维修班组",
+      "requires": ["gateway", "dispatch", "desk"],
+      "steps": [
+        ["grant", "控制面"], ["assign", "控制面"], ["report", "数据面"],
+        ["manual", "数据面"], ["forward", "数据面"], ["check", "数据面"], ["notify", "数据面"]
+      ]
+    },
+    "incident": {
+      "kind": "时序图",
+      "title": "A17 已经受理，维修班组收到的却是待料通知",
+      "requires": ["gateway", "dispatch", "stock"],
+      "steps": [
+        ["report", "请求"], ["forward", "请求"], ["check", "请求"], ["empty", "返回"],
+        ["wait", "通知"], ["waiting", "返回"], ["receipt", "返回"]
+      ]
+    }
+  }
+}

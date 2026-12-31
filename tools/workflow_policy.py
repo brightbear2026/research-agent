@@ -15,14 +15,16 @@ from typing import Any
 import yaml
 
 if __package__:
-    from . import discovery, independent_review, source_comparison, terminology
+    from . import adaptive, discovery, independent_review, source_comparison, synthesis, terminology
     from .analysis_review import validate_plan
     from .delivery import acceptance
     from .research_quality import planned_questions
 else:
+    import adaptive
     import discovery
     import independent_review
     import source_comparison
+    import synthesis
     import terminology
     from analysis_review import validate_plan
     from delivery import acceptance
@@ -168,12 +170,28 @@ def advance_state(
         return state, "needs_confirmation"
 
     updated = json.loads(json.dumps(state, ensure_ascii=False))
+    if phase == "kickoff" and root is not None:
+        path = adaptive.local(root, "sources/delivery_brief.json")
+        if path.is_file():
+            brief = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(brief, dict):
+                raise ValueError("交付约定须为对象")
+            if synthesis.enabled(brief):
+                updated["kickoff_questions"] = brief["questions"]
+                if "question_understanding" in brief:
+                    updated["kickoff_understanding"] = brief["question_understanding"]
+                if brief.get("editorial_review"):
+                    updated["kickoff_editorial_review"] = True
     if phase == "outline" and root is not None:
         brief_path = root / "sources/delivery_brief.json"
         if brief_path.is_file():
             brief = json.loads(brief_path.read_text(encoding="utf-8"))
             if not isinstance(brief, dict):
                 raise ValueError("交付约定须为对象")
+            frozen = synthesis.plan(brief, state)
+            if frozen:
+                updated["outline_synthesis"] = frozen
+            updated["outline_research_policy"] = adaptive.policy(brief)
             if "review_policy" in brief:
                 updated["outline_review_policy"] = independent_review.policy(brief)
             if "evidence_policy" in brief:
@@ -186,11 +204,13 @@ def advance_state(
                 updated["outline_cross_source_review"] = source_comparison.policy(brief)
             if "analysis_plan" in brief:
                 if brief["analysis_plan"] != {}:
-                    validate_plan(brief["analysis_plan"])
+                    validate_plan(synthesis.resolved_analysis(brief))
                 updated["outline_analysis_plan"] = brief["analysis_plan"]
             if "p0_questions" in brief:
                 planned_questions(brief["p0_questions"])
                 updated["outline_p0_questions"] = brief["p0_questions"]
+        elif state.get("kickoff_questions"):
+            raise ValueError("缺少已登记原题的 delivery_brief.json")
         term_check = terminology.check(root, [])
         for warning in term_check.warnings:
             print(f"术语待核：{warning}", file=sys.stderr)
@@ -220,7 +240,8 @@ def advance_state(
     if started:
         try:
             duration = (datetime.now(timezone.utc) - datetime.fromisoformat(started)).total_seconds()
-            updated.setdefault("telemetry", {}).setdefault("phase_durations", {})[phase] = round(duration, 1)
+            durations = updated.setdefault("telemetry", {}).setdefault("phase_durations", {})
+            durations[phase] = round(durations.get(phase, 0) + duration, 1)
         except ValueError:
             pass
     updated["phase_status"] = "completed"
@@ -401,10 +422,13 @@ def _print_state(state: dict[str, Any], action: str = "") -> None:
         "research_gap_count": len(state.get("research_gaps", [])),
         "chapter_counts": chapter_counts,
         "next_incomplete_chapter": next_incomplete_chapter(state),
+        "research_revisions": len(state.get("research_revisions", [])),
         "completeness_debt": state.get("completeness_debt"),
         "delivery_status": state.get("delivery_status"),
         "usage": (state.get("telemetry") or {}).get("usage", {}),
     }
+    if "next_probe" in state:
+        payload["next_probe"] = state["next_probe"]
     print(json.dumps(payload, ensure_ascii=False, indent=2))
 
 
@@ -426,6 +450,11 @@ def main() -> int:
     failure.add_argument("--source", required=True)
     failure.add_argument("--reason", required=True)
     failure.add_argument("--alternative-url", default="")
+    revision = sub.add_parser("replan", help="保留必答题与证据标准，重开受新发现影响的章节")
+    revision.add_argument("--root", required=True)
+    revision.add_argument("--chapter", action="append", required=True)
+    revision.add_argument("--reason", required=True)
+    revision.add_argument("--change", required=True)
     register = sub.add_parser("register-chapters")
     register.add_argument("--root", required=True)
     register.add_argument("--chapter", action="append", required=True)
@@ -464,12 +493,29 @@ def main() -> int:
             return 0
         state = load_state(root)
         if args.command == "status":
+            if state.get("outline_research_policy") == "adaptive" and state.get("workflow_status") == "running":
+                budget = adaptive.local(root, "sources/budget.json")
+                if budget.is_file():
+                    if __package__:
+                        from .inquiry import allocate
+                    else:
+                        from inquiry import allocate
+                    state["next_probe"] = allocate(json.loads(budget.read_text(encoding="utf-8")))
             _print_state(state, "status")
             return 0
         if args.command == "next-chapter":
             _print_state(state, "next_chapter")
             return 0
-        if args.command == "register-chapters":
+        if args.command == "replan":
+            ids = list(state.get("chapter_progress", {}))
+            if len(set(args.chapter)) != len(args.chapter):
+                raise ValueError("不能重复指定章节")
+            marked = register_chapters(state, ids + [cid for cid in args.chapter if cid not in ids])
+            brief = json.loads(adaptive.local(root, "sources/delivery_brief.json").read_text(encoding="utf-8"))
+            updated = adaptive.replan(marked, brief, args.chapter, args.reason, args.change,
+                                      now_iso(), config["budgets"]["max_chapter_attempts"])
+            action = "research_reopened"
+        elif args.command == "register-chapters":
             updated = register_chapters(state, args.chapter)
             action = "chapters_registered"
         elif args.command == "chapter":
@@ -515,7 +561,7 @@ def main() -> int:
         if action in {"qc_required", "qc_failed", "qc_stale"}:
             return 5
         return 0
-    except (OSError, json.JSONDecodeError, ValueError, KeyError) as exc:
+    except (OSError, json.JSONDecodeError, ValueError, KeyError, TypeError, AttributeError) as exc:
         print(f"✗ workflow 状态处理失败：{exc}", file=sys.stderr)
         return 1
 

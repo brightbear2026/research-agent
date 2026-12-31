@@ -64,8 +64,17 @@ def _arm(root: Path, baseline: dict, decision: str) -> dict:
             "warnings": record["summary"]["warnings"], "file_digest": record["delivery_digest"]}
 
 
+def same_rule(left: dict, right: dict) -> None:
+    def rule(entry):
+        decision = entry.get("cross_source", {}).get("decision") or {}
+        return decision.get("rule")
+    if rule(left) != rule(right):
+        raise ValueError("决策门槛、方向或适用范围发生变化，请另立评测基线")
+
+
 def difference(standard: dict, expanded: dict) -> dict:
     """Counts are descriptive. No semantic grade or token estimate is inferred."""
+    same_rule(standard, expanded)
     if standard.get("focus") != expanded.get("focus"):
         raise ValueError("对照问题的机制或根因分析要求发生变化")
     if any(standard[k] != expanded[k] for k in ("question", "hypotheses")):

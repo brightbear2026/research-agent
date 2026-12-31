@@ -17,6 +17,7 @@ from tools.qc import (
     check_fact_citation_locality,
     check_figures,
     check_links,
+    classify_url,
     check_numeric_claim_sourcing,
     check_paper_verification,
     check_prohibited_content,
@@ -288,6 +289,33 @@ class WaybackAndLinkTests(unittest.TestCase):
         # 网络异常优雅降级为 None
         with patch("httpx.Client", side_effect=RuntimeError("boom")):
             self.assertIsNone(wayback_snapshot("https://x.example"))
+
+    def test_probe_environment_failure_is_not_a_dead_link(self) -> None:
+        with patch("httpx.Client", side_effect=ImportError("missing socksio")), \
+                patch("tools.qc.wayback_snapshot") as archive:
+            report = Report()
+            check_links(report, [{"id": "1", "url": "https://one.example"},
+                                 {"id": "2", "url": "https://two.example"}], [])
+        archive.assert_not_called()
+        self.assertEqual(len(report.warnings), 1)
+        self.assertIn("链接未检查 2 个", report.warnings[0])
+        self.assertIn("socksio", report.warnings[0])
+        self.assertFalse(report.ok)
+
+    def test_transient_failure_does_not_trigger_archive_lookup(self) -> None:
+        url = "https://doc.example/a"
+        with patch("tools.qc.wayback_snapshot", return_value=None) as archive:
+            with patch("httpx.Client", side_effect=OSError("local failure")):
+                self.assertEqual(classify_url(url)[0], "warn")
+            with patch("httpx.Client") as client:
+                response = client.return_value.__enter__.return_value.head.return_value
+                for code in (407, 408, 503):
+                    response.status_code = code
+                    self.assertEqual(classify_url(url)[0], "warn")
+                archive.assert_not_called()
+                response.status_code = 404
+                self.assertEqual(classify_url(url)[0], "dead")
+                archive.assert_called_once_with(url)
 
     def test_dead_and_archived_links_are_warnings_not_errors(self) -> None:
         def fake_classify(url: str) -> tuple[str, str]:

@@ -1,0 +1,8 @@
+{
+  "model":"替换为实测模型版本",
+  "tools":"只读同一份模拟材料",
+  "cutoff":"2026-11-30",
+  "design":"prompt",
+  "rule":"每年替换至少 10% 的重点客户，明年每季度可投入高管时间 120 小时",
+  "limits":{"tokens":16000,"tool_calls":0,"seconds":120}
+}

@@ -325,7 +325,7 @@ dialog.reference {width:min(580px,92vw)}
 .rel-name {font-size:16px;font-weight:600}
 .rel-steps {display:none;padding:0;margin:0;list-style:none;counter-reset:step}
 .rel-steps li {counter-increment:step;display:flex;gap:12px;margin:0;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
-.rel-steps li:before {content:counter(step,decimal-leading-zero);font-size:13px;color:var(--teal);padding-top:2px}
+.rel-steps li:before {content:counter(step,decimal-leading-zero);flex:0 0 2ch;white-space:nowrap;overflow-wrap:normal;font-size:13px;color:var(--teal);padding-top:2px}
 .rel-player {display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-top:8px;margin-top:10px;border-top:1px solid var(--line);font-size:14px}
 .rel-player button {font-size:14px;color:var(--teal)}
 .rel-player button:disabled {opacity:.5;cursor:default}
@@ -338,14 +338,14 @@ dialog.reference {width:min(580px,92vw)}
 .rel-steps li.selected {color:var(--teal);font-weight:650}
 @container (max-width:585px) {
   .relation-map {display:flex;flex-direction:column}
-  .rel-steps {display:block;order:1}
+  .rel-steps {display:block;order:2}
   .rel-player {gap:4px 20px;margin:0 0 12px}
   .rel-player output {flex-basis:100%}
-  .rel-scroll {scrollbar-width:thin;margin-bottom:16px}
-  .rel-scroll:after {content:"左右滑动查看全图，或按下方顺序阅读";display:block;position:sticky;left:0;margin-top:8px;color:var(--sub);font-size:13px}
+  .rel-scroll {order:1;scrollbar-width:thin;margin-bottom:16px}
+  .rel-scroll:before {content:"左右滑动查看全图，图下可按步骤阅读";display:block;position:sticky;left:0;margin-bottom:8px;color:var(--sub);font-size:13px}
 }
 @media print {
-  .rel-steps,.rel-player,.rel-scroll:after {display:none}
+  .rel-steps,.rel-player,.rel-scroll:before {display:none}
   .rel-scroll {overflow:visible}
   .relation-map .rel-edge,.relation-map .rel-node {opacity:1!important}
 }</style>

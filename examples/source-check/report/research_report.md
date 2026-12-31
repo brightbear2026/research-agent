@@ -6,6 +6,7 @@ research_scope: 甲厂一号线六月报障工单。门槛是教学案例中的�
 target_audience: 工厂运营负责人和项目验收人员
 language: zh-CN
 visuals: true
+threshold_lab: true
 ---
 
 # 综合摘要

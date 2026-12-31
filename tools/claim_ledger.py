@@ -29,7 +29,12 @@ NUMBER_RE = re.compile(
     r"(?<![A-Za-z0-9])[-+]?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?"
     r"(?:人民币|亿美元|亿元|万元|美元|%|％|万|亿|兆|倍|个|项|家|年|月|日|元|GB|TB|PB|MW|GW)?"
 )
-DATE_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?:[-/.年](?:0?[1-9]|1[0-2]))?(?:[-/.月](?:0?[1-9]|[12]\d|3[01]))?日?")
+_OLD_DATE_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?:[-/.年](?:0?[1-9]|1[0-2]))?(?:[-/.月](?:0?[1-9]|[12]\d|3[01]))?日?")
+DATE_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?:[-/.年](?:1[0-2]|0?[1-9])(?!\d))?(?:[-/.月](?:3[01]|[12]\d|0?[1-9])(?!\d))?日?")
+_CN_DATE = re.compile(
+    r"(?<!\d)(?:(?:19|20)\d{2}[ \t　]*年(?:[ \t　]*\d{1,2}[ \t　]*月)?"
+    r"|\d{1,2}[ \t　]*月)(?:[ \t　]*\d{1,2}[ \t　]*日)?"
+)
 LATIN_ENTITY_RE = re.compile(r"\b(?:[A-Z]{2,}[A-Z0-9.+-]*|[A-Z][a-z]+(?:\s+[A-Z][a-z]+){1,3})\b")
 CHINESE_ENTITY_RE = re.compile(r"[\u4e00-\u9fffA-Za-z0-9·]{2,24}(?:公司|集团|大学|学院|研究院|协会|委员会|政府|部门|实验室|基金会)")
 CITATION_RE = re.compile(r"\[(\d{1,4})\]")
@@ -51,10 +56,19 @@ def _normal_number(token: str) -> str:
     return token.replace(",", "").replace("％", "%")
 
 
-def extract_anchors(text: str, *, number_re: re.Pattern = NUMBER_RE) -> dict[str, list[str] | dict[str, int]]:
+def _compact_dates(text: str) -> str:
+    # Only inside a date. In particular, never merge adjacent measurements.
+    return _CN_DATE.sub(lambda m: "".join(m[0].split()), text)
+
+
+def extract_anchors(text: str, *, number_re: re.Pattern = NUMBER_RE,
+                    legacy: bool = False) -> dict[str, list[str] | dict[str, int]]:
     clean = _clean_markdown(text)
-    numbers = sorted({_normal_number(match.group(0)) for match in number_re.finditer(clean)})
-    dates = sorted({match.group(0).replace("/", "-").replace(".", "-") for match in DATE_RE.finditer(clean)})
+    legacy = legacy or number_re is _V1_NUMBER_RE
+    numeric = clean if legacy else _compact_dates(clean)
+    date_re = _OLD_DATE_RE if legacy else DATE_RE
+    numbers = sorted({_normal_number(match.group(0)) for match in number_re.finditer(numeric)})
+    dates = sorted({match.group(0).replace("/", "-").replace(".", "-") for match in date_re.finditer(numeric)})
     entities = {match.group(0).strip() for match in LATIN_ENTITY_RE.finditer(clean)}
     entities.update(match.group(0).strip() for match in CHINESE_ENTITY_RE.finditer(clean))
     certainty = {term: clean.count(term) for term in CERTAINTY_TERMS if term in clean}
@@ -70,13 +84,15 @@ def extract_anchors(text: str, *, number_re: re.Pattern = NUMBER_RE) -> dict[str
     }
 
 
-def _bindings(text: str, *, known: dict | None = None) -> dict[str, list[list[str]]]:
+def _bindings(text: str, *, known: dict | None = None, legacy: bool = False) -> dict[str, list[list[str]]]:
     """Keep numbers and references in order within a stable sentence or table row.
 
     Mask only values, never the surrounding subjects or predicates. Whole-sentence
     moves and copy edits are allowed. No inference about a rewritten sentence.
     """
     clean = _clean_markdown(text)
+    if not legacy:
+        clean = _compact_dates(clean)
     clean = re.split(r"(?m)^#{1,3}\s+(?:参考文献|参考资料)\s*$", clean, maxsplit=1)[0]
     # The project accepts both 结论[1]。 and 结论。[1].
     clean = re.sub(r"([。！？])([ \t]*(?:\[\d{1,4}\][ \t]*)+)", r"\2\1", clean)
@@ -134,8 +150,14 @@ def audit_baseline(ledger: dict, text: str) -> dict:
                 **_editor_checks(text)}
     if version != LEDGER_VERSION or ledger.get("baseline_digest") != hashlib.sha256(text.encode()).hexdigest():
         raise ValueError("声明账本与组装稿版本不一致，请核实编辑基线")
-    if ledger.get("bindings") != _bindings(text) or ledger.get("baseline_anchors") != extract_anchors(text):
-        raise ValueError("声明账本的逐句对应关系或事实锚点与组装稿不一致")
+    bindings, anchors = _bindings(text), extract_anchors(text)
+    if ledger.get("bindings") != bindings or ledger.get("baseline_anchors") != anchors:
+        # Existing v2 ledgers predate date normalization. Verify both fields using
+        # the same old algorithm before upgrading the verified baseline in memory.
+        if (ledger.get("bindings") != _bindings(text, legacy=True)
+                or ledger.get("baseline_anchors") != extract_anchors(text, legacy=True)):
+            raise ValueError("声明账本的逐句对应关系或事实锚点与组装稿不一致")
+        ledger = {**ledger, "bindings": bindings, "baseline_anchors": anchors}
     return {**ledger, **_editor_checks(text)}
 
 

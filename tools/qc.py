@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import re
 import statistics
 import tempfile
@@ -26,7 +27,7 @@ from urllib.parse import unquote, urlparse
 from markdown_it import MarkdownIt
 
 try:
-    from tools import analysis_review, independent_review, terminology
+    from tools import rate_checks, visual_model, adaptive, analysis_review, independent_review, synthesis, terminology
     from tools.claim_ledger import audit_baseline, audit_text
     from tools.delivery import fingerprint, html_errors
     from tools.render_html import split_frontmatter
@@ -34,8 +35,12 @@ try:
     from tools.aggregate_meta import validate_chapters
     from tools.research_quality import build_quality_scorecard, decision_errors, support_ids
 except ModuleNotFoundError:  # 兼容直接执行 python tools/qc.py
+    import adaptive
+    import rate_checks
+    import visual_model
     import analysis_review
     import independent_review
+    import synthesis
     import terminology
     from claim_ledger import audit_baseline, audit_text
     from delivery import fingerprint, html_errors
@@ -304,11 +309,7 @@ COMPLETENESS_PROFILES = {
 
 
 def check_research_completeness(report: Report, root: Path, depth: str, strict: bool) -> None:
-    """研究完整度门槛：深度档不能靠摘要式章节通过。
-
-    判断密度高不等于研究做够了。这里按深度检查每章证据数、反方与原文锁定任务的完成数，
-    以及整份报告是否至少留档一份一手材料（截图）。老课题没有 search_tasks 时只提醒。
-    """
+    """按档位核对工作量。自主研究将数量列为提醒，原有课题保留完整度门槛。"""
     profile = COMPLETENESS_PROFILES.get(depth)
     if profile is None:
         return
@@ -352,6 +353,13 @@ def check_research_completeness(report: Report, root: Path, depth: str, strict: 
                 brief = {}
         except ValueError:
             brief = {}
+    if brief.get("research_policy") == "adaptive":
+        # The strict path still checks P0 coverage, independence, original excerpts and challenge reviews.
+        if failures:
+            report.warnings.append(f"研究工作量提示（{depth}）：{failures}。按关键判断查漏，无需凑数")
+        if not real_shots and "简报" not in str(brief.get("format", "")):
+            report.warnings.append("没有原始截图，请核对读者能否打开关键原文")
+        return
     if "简报" not in str(brief.get("format", "")) and not real_shots:
         failures.append("整份报告没有任何一手材料截图留档")
 
@@ -367,8 +375,9 @@ CHAPTER_HEADING_RE = re.compile(r"^#\s*第\s*\d+\s*章.*$", re.MULTILINE)
 TABLE_DIVIDER_RE = re.compile(r"^\|[\s:|\-]+\|\s*$", re.MULTILINE)
 
 
-def check_chapter_structure(report: Report, md_text: str, chapters: list[dict], depth: str, strict: bool) -> None:
-    """章节结构：多来源章节必须给同口径表；深度档每章必须写证据边界与改变判断的信号。"""
+def check_chapter_structure(report: Report, md_text: str, chapters: list[dict], depth: str,
+                            strict: bool, *, flexible: bool = False) -> None:
+    """自主研究允许按需制表。深度档每章仍须说明证据边界与改判信号。"""
     sections = CHAPTER_HEADING_RE.split(md_text)
     if len(sections) - 1 != len(chapters) or not chapters:
         report.warnings.append(f"章节结构：正文章节数 {len(sections) - 1} 与元数据 {len(chapters)} 不一致，跳过检查")
@@ -378,7 +387,11 @@ def check_chapter_structure(report: Report, md_text: str, chapters: list[dict], 
         cid = ch.get("chapter_id", "?")
         orgs = {s.get("organization") for s in (ch.get("sources") or []) if s.get("organization")}
         if len(orgs) >= 3 and not TABLE_DIVIDER_RE.search(sec):
-            failures.append(f"{cid}: 引用了 {len(orgs)} 个机构的来源但没有同口径比较表")
+            hint = f"{cid}: 引用了 {len(orgs)} 个机构的来源但没有同口径比较表"
+            if flexible:
+                report.warnings.append(hint + "。仅在口径可比且有助于阅读时制表")
+            else:
+                failures.append(hint)
         if depth == "深度":
             if "证据边界" not in sec:
                 failures.append(f"{cid}: 深度档章节缺少「证据边界」段")
@@ -387,7 +400,7 @@ def check_chapter_structure(report: Report, md_text: str, chapters: list[dict], 
     if failures:
         add_issue(report, f"章节结构不达标（{depth}）：{failures}", strict)
     else:
-        report.ok.append(f"章节结构：{depth} 档通过（多来源章节有表，证据边界与改变信号齐全）")
+        report.ok.append(f"章节结构：{depth} 档通过")
 
 
 def check_evidence_independence(report: Report, root: Path, depth: str, strict: bool) -> None:
@@ -852,16 +865,20 @@ def classify_url(url: str) -> tuple[str, str]:
                 return ("warn", "HTTP 412（前置条件失败；原因未确认，不能统一视为反爬）")
             if r.status_code in (400, 401, 403, 429):
                 return ("warn", f"HTTP {r.status_code}（疑似反爬/限流/需鉴权，建议人工核）")
+            if r.status_code >= 500 or r.status_code in (407, 408):
+                return ("warn", f"HTTP {r.status_code}（服务或代理暂不可用，需复查）")
             if r.status_code >= 400:
                 return _dead_or_archived(f"HTTP {r.status_code}", url)
             return ("ok", f"HTTP {r.status_code}")
+    except ImportError as e:
+        # A proxy dependency can be missing before the first request is sent.
+        if "socksio" in str(e).lower():
+            return ("skip", "SOCKS 代理缺少 socksio，请安装 httpx[socks] 后复查")
+        return ("skip", "链接检查依赖不可用，请核对本地环境")
     except Exception as e:
-        ename = type(e).__name__
-        # 网络层异常多为瞬时或反爬，不作硬死链
-        if ename in ("ConnectError", "ConnectTimeout", "ReadTimeout",
-                     "PoolTimeout", "RemoteProtocolError", "ReadError"):
-            return ("warn", f"网络异常 {ename}（可能瞬时/反爬，建议人工核）")
-        return _dead_or_archived(f"异常: {ename}", url)
+        # No HTTP response means there is no evidence that the URL is dead.
+        # Do not send a URL to an archive service on a local probe failure.
+        return ("warn", f"探测异常 {type(e).__name__}（未确认链接状态，需复查）")
 
 
 def check_links(report: Report, citations: list[dict], figures: list[dict]) -> None:
@@ -880,6 +897,7 @@ def check_links(report: Report, citations: list[dict], figures: list[dict]) -> N
         return
 
     dead, archived, warns = [], [], []
+    skipped: dict[str, list[str]] = {}
     with ThreadPoolExecutor(max_workers=6) as ex:
         futs = {ex.submit(classify_url, u): (tag, u) for tag, u in urls}
         for fut in as_completed(futs):
@@ -889,7 +907,9 @@ def check_links(report: Report, citations: list[dict], figures: list[dict]) -> N
                 dead.append(f"{tag} {u} ({msg})")
             elif status == "archived":
                 archived.append(f"{tag} {u} ({msg})")
-            elif status in ("warn", "skip"):
+            elif status == "skip":
+                skipped.setdefault(msg, []).append(tag)
+            elif status == "warn":
                 warns.append(f"{tag} {u} ({msg})")
     # 死链永不阻断 exit：链接活性与来源质量负相关（反爬越严的站点越是 A/B 级好来源），
     # 故降为建议 + Wayback 标注。死链/归档/警告全部进 warnings 与 qc_debt.json，
@@ -906,7 +926,11 @@ def check_links(report: Report, citations: list[dict], figures: list[dict]) -> N
         )
     if warns:
         report.warnings.append(f"链接警告 {len(warns)} 个：" + "; ".join(warns[:8]))
-    report.ok.append(f"链接检查：{len(urls)} 个 URL")
+    for reason, tags in sorted(skipped.items()):
+        report.warnings.append(f"链接未检查 {len(tags)} 个（{reason}）：" + "、".join(sorted(tags)))
+    checked = len(urls) - sum(map(len, skipped.values()))
+    if checked:
+        report.ok.append(f"链接检查：{checked} 个 URL")
 
 
 def _percentile(values: list[int], ratio: float) -> int:
@@ -983,6 +1007,7 @@ def check_readability(
     strict: bool,
 ) -> None:
     profile = READABILITY_PROFILES[depth]
+    report.warnings.extend(f"摘要复核：{note}" for note in synthesis.summary_signals(md_text))
     body = narrative_text(md_text)
 
     residual_tags = re.findall(r"\[\[SRC(?:\\?\|)", body)
@@ -1125,6 +1150,7 @@ def check_claim_ledger(
     ledger_path: Path | None,
     strict: bool,
     baseline_path: Path | None = None,
+    *, root: Path | None = None,
 ) -> int | None:
     if ledger_path is None:
         add_issue(report, "未提供声明账本，无法检查数字、日期、实体和确定性漂移", strict)
@@ -1136,6 +1162,8 @@ def check_claim_ledger(
         ledger = json.loads(ledger_path.read_text(encoding="utf-8"))
         if not isinstance(ledger, dict):
             raise ValueError("声明账本须为对象")
+        if root is not None and ledger.get("visual_model_digest") != visual_model.digest(root):
+            raise ValueError("图形模型已变更或缺失，请核对后重新组稿")
         if baseline_path is not None:
             ledger = audit_baseline(ledger, baseline_path.read_text(encoding="utf-8"))
         elif ledger.get("ledger_version") == 1:
@@ -1158,6 +1186,8 @@ def check_claim_ledger(
 
 def _categorize_warning(msg: str) -> str:
     """按既定前缀把 advisory warning 归类（供 qc_debt.json by_category 统计）。"""
+    if msg.startswith("摘要复核："):
+        return "summary_review"
     if msg.startswith("研究评审："):
         return "review"
     if msg.startswith("中文表达："):
@@ -1168,7 +1198,7 @@ def _categorize_warning(msg: str) -> str:
         return "archived_links"
     if msg.startswith("死链 "):
         return "dead_links"
-    if msg.startswith("链接警告 "):
+    if msg.startswith(("链接警告 ", "链接未检查 ")):
         return "link_warnings"
     if msg.startswith("时效性："):
         return "staleness"
@@ -1207,10 +1237,13 @@ def _write_qc_debt(root: Path, rep: Report, exit_code: int, *, strict: bool = Fa
     }
     out = root / "data" / "qc_debt.json"
     out.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=out.parent) as work:
-        temp = Path(work) / out.name
-        temp.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        temp.replace(out)
+    # 写入同目录临时文件后原子替换。挂载盘可能禁止 rmdir/unlink，因此不用 TemporaryDirectory，
+    # 临时文件直接被 replace 到目标名，不留下需要清理的目录。
+    fd, tmp_name = tempfile.mkstemp(prefix=".qc_debt-", suffix=".json", dir=out.parent)
+    temp = Path(tmp_name)
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
+    temp.replace(out)
 
 
 def check_research_quality(report: Report, root: Path, strict: bool, md_text: str | None = None,
@@ -1254,20 +1287,28 @@ def check_research_quality(report: Report, root: Path, strict: bool, md_text: st
             report.warnings.extend("研究评审：" + w for w in review["warnings"])
             if not review["errors"] and review["mode"] in ("self", "independent"):
                 kind = "自审" if review["mode"] == "self" else "独立评审"
-                report.ok.append(f"已核对 {review['questions']} 道必答题的{kind}记录")
+                report.ok.append(f"已核对 {review['questions']} 道分章必答题的{kind}记录")
+                if counts := review.get("original_summary"):
+                    breakdown = "、".join(f"{label} {counts[k]}" for k, label in synthesis.STATUSES.items()
+                                         if counts[k])
+                    report.ok.append(f"原始问题 {counts['total']} 项，{breakdown}。"
+                                     f"原生图 {review['visuals']['count']} 张，"
+                                     f"其中决策图 {review['visuals']['decisions_checked']} 张已对照正文。")
             try:
                 entries = analysis_review.load(root, brief, chapters, load_csv(root / "data/citations.csv"),
                                                outline=state.get("outline_analysis_plan"))
                 ledger_path = root / "data/claim_ledger.json"
                 ledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.is_file() else {}
                 frozen = ledger.get("analysis_digest") if isinstance(ledger, dict) else None
+                if adaptive.binding(root, brief, chapters, state) != ledger.get("research_binding"):
+                    issues.append("草稿或研究计划有变动，请重新组装并复核")
                 if frozen or entries:
                     if not frozen or not entries or analysis_review.digest(entries) != frozen:
                         issues.append("跨章分析与组装稿登记不一致，请重新核实并组装")
                     summary = CHAPTER_HEADING_RE.split(delivery_body(md_text), maxsplit=1)[0]
                     issues.extend(analysis_review.verify_visible(entries, summary))
                     scorecard["analysis"] = entries
-            except (OSError, ValueError) as exc:
+            except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
                 issues.append(f"跨章分析：{exc}")
         scorecard["p0_questions"] = [
             {"chapter_id": ch["chapter_id"], **q}
@@ -1314,9 +1355,13 @@ def run(
     # Invalidate the previous result even if a later check is interrupted.
     try:
         (root / "data/qc_debt.json").unlink(missing_ok=True)
-    except OSError as exc:
-        rep.errors.append(f"无法清除旧质检结果：{exc}")
-        return rep.emit()
+    except OSError:
+        # 部分挂载盘禁止 unlink 但允许 rename：改名归档同样能让旧结果失效。
+        try:
+            (root / "data/qc_debt.json").replace(root / "data/qc_debt.stale.json")
+        except OSError as exc:
+            rep.errors.append(f"无法清除旧质检结果：{exc}")
+            return rep.emit()
     before = None
     if eligible:
         try:
@@ -1345,6 +1390,20 @@ def run(
     figures = load_csv(root / "data" / "figures.csv")
     diagrams = load_csv(root / "data" / "diagram_manifest.csv")
 
+    try:
+        count = visual_model.verify(root, split_frontmatter(md_text)[1], {r.get("id") for r in citations})
+        if count:
+            rep.ok.append(f"图形模型与正文一致，共 {count} 张视图")
+    except (OSError, ValueError) as exc:
+        rep.errors.append(f"图形模型：{exc}")
+
+    try:
+        for item in rate_checks.review(root, {c.get("id") for c in citations}):
+            rep.ok.append(f"比例复算 {item['metric']} {item['rates']}，核对登记值 {len(item['checked'])} 项")
+            rep.warnings.extend(f"{item['metric']} {text}" for text in item["notes"])
+    except (ValueError, OSError) as exc:
+        rep.errors.append(f"比例复算失败。{exc}")
+
     check_citations(rep, md_text, citations, root, strict)
     check_source_freshness(rep, citations, strict)
     check_paper_verification(rep, root)
@@ -1360,7 +1419,7 @@ def run(
         rep.warnings.append(f"中文表达：{issue}")
     if terms.terms and not terms.errors:
         rep.ok.append(f"已比对 {terms.terms} 条课题术语约定，待核 {len(terms.warnings)} 项")
-    version = check_claim_ledger(rep, md_text, claim_ledger, strict, citation_baseline)
+    version = check_claim_ledger(rep, md_text, claim_ledger, strict, citation_baseline, root=root)
     valid_metadata = check_research_quality(
         rep, root, strict, md_text, require_plan=strict and version == 2, depth=depth
     )
@@ -1375,7 +1434,12 @@ def run(
             chapters = loaded if isinstance(loaded, list) else []
         except (OSError, ValueError):
             chapters = []
-    check_chapter_structure(rep, md_text, chapters, depth, strict)
+    brief_path = root / "sources/delivery_brief.json"
+    try:
+        flexible = json.loads(brief_path.read_text(encoding="utf-8")).get("research_policy") == "adaptive"
+    except (OSError, ValueError, AttributeError):
+        flexible = False
+    check_chapter_structure(rep, md_text, chapters, depth, strict, flexible=flexible)
     check_figures(rep, md_text, figures, root, strict)
     check_diagrams(rep, md_text, diagrams, figures, root, strict)
     check_delivery_length(rep, delivery_body(md_text), root / "sources" / "delivery_brief.json", strict)

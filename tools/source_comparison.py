@@ -155,7 +155,8 @@ def _threshold(rule, did, observations, facts, producers):
 
 def assess(did, problem, row, facts, sources):
     """Use zero-based fact positions internally. The report shows actual source citations."""
-    observed = [i for i, f in enumerate(facts) if f.get("kind") not in ("inference", "hypothesis")]
+    observed = [i for i, f in enumerate(facts) if f.get("kind") not in ("inference", "hypothesis")
+                and not f.get("contextual")]
     groups = independent_source_groups([sources[i] for i in observed])
     source_ids = {id(s): g for g, group in enumerate(groups) for s in group}
     if any(id(sources[i]) not in source_ids for i in observed):
@@ -248,7 +249,7 @@ def _decision_lines(decision, facts, shared):
     return lines
 
 
-def render(entry):
+def render(entry, *, legacy=False):
     review = entry.get("cross_source")
     if not review:
         return []
@@ -270,6 +271,12 @@ def render(entry):
         lines.extend(["**如何看待反证** " + review["counterevidence"], ""])
     for p in review["pivotal"]:
         claim = hypotheses[p["alternative"]]["claim"].rstrip("。")
-        lines.extend([f"**关键证据** 若去掉{_refs(facts, p['indexes'])}及其同源材料，"
-                      f"现有证据就不足以排除“{claim}”。", ""])
+        refs = _refs(facts, p["indexes"])
+        if legacy:  # Exact wording in previously frozen reports, for verification only.
+            lines.extend([f"**关键证据** 若去掉{refs}及其同源材料，"
+                          f"现有证据就不足以排除“{claim}”。", ""])
+        else:
+            lines.extend([f"**单一来源限制** 若去掉{refs}及其同源材料，"
+                          f"其余记录中没有符合本次筛选条件、同时支持当前判断并反对“{claim}”的证据。"
+                          "需核对该来源的研究对象、指标和时段能否用于这项比较。", ""])
     return lines

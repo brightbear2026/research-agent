@@ -1,0 +1,11 @@
+{
+  "limits": {"tokens": 16000, "tool_calls": 12, "seconds": 900},
+  "used": {"tokens": 6500, "tool_calls": 4, "seconds": 370},
+  "reserve": {"tokens": 4500, "tool_calls": 3, "seconds": 230},
+  "probes": [
+    {"id":"边界客户","impact":"decision","seek":"核对通过初筛的候选人与得分最低的在册客户","change_if":"如多次拒绝更有价值的候选对象却无记录，优先复核审批流程","stop_when":"核到评分和例外理由，或确认材料无法取得","cost":{"tokens":3000,"tool_calls":3,"seconds":180}},
+    {"id":"高管时间","impact":"confidence","seek":"核对试点的逐户用时分布","change_if":"若存在集中超时，改为按事件分配","stop_when":"核对试点日历或确认无明细","cost":{"tokens":1500,"tool_calls":2,"seconds":100}},
+    {"id":"全面访谈","impact":"decision","seek":"访谈所有区域负责人","change_if":"例外理由可能在区域留存","stop_when":"找到记录后停止","cost":{"tokens":12000,"tool_calls":10,"seconds":900}},
+    {"id":"重复检索","impact":"context","seek":"搜索相同口径的转载","change_if":"出现独立记录时更新","stop_when":"无新材料就停止","cost":{"tokens":500,"tool_calls":1,"seconds":30},"stagnant":3}
+  ]
+}

@@ -20,3 +20,7 @@ tools: Read, Edit, Grep, Glob, WebFetch
 遇到 `semantic_flags`，先核对所选来源。数字相同也要查指标、升降方向和分母。口径冲突应退回修正。范围提示须在 `qualification` 逐字引用对应短句，解释原文能支持的范围。只因摘录未提到某项，不能断言整份材料未披露。逐题填写 `decisions` 的 `basis`、`reason`、`limit` 和 `verdict`，核对判断与行动是否超出证据范围。
 
 新课题按 `support` 中的 `context.units` 顺序逐项填写 `checks`。仅将 `matches` 作为候选，原文未涵盖范围或结论时填 `needs_research`。同一观察包含多个数字或多个主体时，逐项核实分母、时间和出处。短摘录只覆盖部分主张时，标清尚缺哪部分依据。检查改稿是否把不同案例的做法合并成共同事实，或删去了何时撤回建议的条件。
+
+按 `references/adaptive.md` 复核 `challenges`。先对照原始证据，再给出足以区分两种解释的记录和相反结果下的行动。无法支持的判断填 `rework`，不要用另一句结论代替证据。
+
+按 `references/synthesis.md` 填写 `originals` 和 `decision_checks`。核实原题是否被缩窄、背景是否充当直接证据、所有条件是否仍在图中。已发布的 boundary 有遗漏就退回补研，只有确认限制充分时才将其原文填入 limit。
